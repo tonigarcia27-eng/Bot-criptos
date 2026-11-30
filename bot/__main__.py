@@ -129,8 +129,26 @@ def cmd_seleccion(cfg, args) -> None:
     print(texto)
 
 
+def _forma(nombre: str) -> str:
+    """Describe una variable de entorno sin enseñarla: longitud y tipo de caracteres."""
+    import os
+    import re
+
+    v = (os.environ.get(nombre) or "").strip()
+    if not v:
+        return f"{nombre}: vacía"
+    tipo = ("solo letras y números" if re.fullmatch(r"[A-Za-z0-9]+", v)
+            else "tiene espacios u otros símbolos" if re.search(r"\s|[^A-Za-z0-9+/=_-]", v)
+            else "letras, números y símbolos")
+    return f"{nombre}: {len(v)} caracteres, {tipo}"
+
+
 def _sin_acceso(cfg, e) -> SystemExit:
     ex = cfg.exchange.capitalize()
+    pre = cfg.exchange.upper()
+    print("Diagnóstico (sin enseñar las claves):")
+    print("  " + _forma(f"{pre}_API_KEY"))
+    print("  " + _forma(f"{pre}_API_SECRET"))
     return SystemExit(
         f"{ex} no acepta la clave ({e}).\n"
         f"Revisa: 1) que activaste la clave con el enlace del email de {ex}; 2) que en GitHub los secrets "
