@@ -4,7 +4,7 @@ exchange: bitstamp       # exchange donde opera el bot (bitstamp o kraken)
 fuente_historica: bitstamp  # histórico largo para el backtesting
 # Monedas candidatas. Cada semana el bot elige entre ellas las que mejor suben en
 # relación con su riesgo (como mucho `max_monedas` de estrategia.json: 5, y al menos 15 €
-# por moneda por el mínimo de 10 € de Bitstamp: con 50 €, como mucho 3). Solo monedas grandes y con años de historia; nada de monedas estables.
+# por moneda por el mínimo de 10 € de Bitstamp: con 55 €, como mucho 3). Solo monedas grandes y con años de historia; nada de monedas estables.
 pares:
   - BTC/EUR
   - ETH/EUR
@@ -19,7 +19,7 @@ pares:
   - BCH/EUR
   - XLM/EUR
 timeframe: 4h             # velas que se descargan; la estrategia trabaja con el cierre diario
-capital_inicial: 50      # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
+capital_inicial: 55      # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
 
 riesgo:
   perdida_maxima_mensual: 0.06 # si el mes pierde un 6%, el bot vende todo y espera al mes siguiente
@@ -30,4 +30,4 @@ riesgo:
     reactivar: amplia          # ...y vuelve sola cuando al menos 2 de las 3 monedas estén en tendencia alcista
 
 real:
-  capital_maximo: 50     # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más
+  capital_maximo: 55     # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más

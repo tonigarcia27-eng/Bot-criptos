@@ -61,8 +61,8 @@ Si quieres además salir a euros, vende a mano en Bitstamp.
 
 Protecciones que siguen activas en real:
 
-- Nunca gestiona más de `real.capital_maximo` euros (50 ahora), aunque la cuenta tenga más.
-- Freno: si el capital cae un 20% desde su máximo (con 50 €, por debajo de 40 €), vende todo y
+- Nunca gestiona más de `real.capital_maximo` euros (55 ahora), aunque la cuenta tenga más.
+- Freno: si el capital cae un 20% desde su máximo (con 55 €, por debajo de 44 €), vende todo y
   se queda en euros al menos 30 días.
 - Límite mensual: si el mes pierde un 6%, vende todo y espera al mes siguiente.
 
