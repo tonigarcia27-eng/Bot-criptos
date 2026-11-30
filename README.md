@@ -15,15 +15,15 @@ cuando lo enciendes tú con dos llaves (ver [`docs/claves-bitstamp.md`](docs/cla
 
 - Una vez por semana, con el cierre diario, mira las 12 monedas candidatas de [`config.yaml`](config.yaml).
 - Solo considera las que están en tendencia alcista: por encima de su media de 50 días **y** con subida en los últimos 60 días.
-- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad). Como mucho un 20% del capital en cada una; si hay menos de 5 en tendencia, el resto queda en euros.
+- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad), con un máximo de 1/5 del capital en cada una. Como Bitstamp no acepta órdenes de menos de 10 €, reserva al menos 15 € por moneda: **con 60 € tiene como mucho 4**. Si hay menos en tendencia, el resto queda en euros.
 - Si una moneda está muy volátil, compra menos de ella (volatilidad objetivo del 50% anual).
 - Si en un mes el capital cae un 6%, vende todo y espera al mes siguiente.
-- **Freno automático**: si el capital cae un 20% desde su máximo (con 200 €, por debajo de 160 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos la mitad de las monedas candidatas están en tendencia alcista.
+- **Freno automático**: si el capital cae un 20% desde su máximo (con 60 €, por debajo de 48 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos la mitad de las monedas candidatas están en tendencia alcista.
 
-Resultado en la prueba limpia (diciembre 2022 a noviembre 2026, comisiones de Bitstamp incluidas):
-**+37,5% anual con una caída máxima del -26%**, frente a +14,8% y -23% usando solo BTC, ETH y LTC,
-y +14,1% (con caídas del -58%) de comprar y mantener. Estudio completo y **avisos importantes**
-(sesgo de supervivencia, sensibilidad a los parámetros) en [`docs/informe-seleccion.md`](docs/informe-seleccion.md).
+Resultado en la prueba limpia (diciembre 2022 a noviembre 2026, comisiones y mínimo de 10 € de Bitstamp incluidos):
+con **60 €**, **+24,7% anual con una caída máxima del -27%**, frente a +17,3% y -23% usando solo BTC, ETH y LTC.
+Con 200 €, +37,5% anual y -26%. En el histórico completo la ventaja con 60 € desaparece y la caída es mayor.
+Estudio completo y **avisos importantes** en [`docs/informe-seleccion.md`](docs/informe-seleccion.md).
 
 Lo que **no** hace: ganar todos los meses. Gana en pocas rachas fuertes (un tercio de los meses
 en positivo) y en los mercados bajistas se queda en euros.
@@ -77,7 +77,7 @@ Al cambiar de exchange, de monedas o de capital, la simulación empieza de nuevo
    a las 00:30 UTC y guarda su estado en la rama `real`. Para pararlo, borra la variable.
 
 Aun así, el bot no opera si la clave puede retirar fondos y nunca gestiona más de
-`real.capital_maximo` euros (200 por defecto).
+`real.capital_maximo` euros (60 ahora).
 
 **Órdenes límite.** El bot pone órdenes límite *solo-maker* al mejor precio de su lado del libro,
 que en Bitstamp pagan un **0,30%** en vez del **0,40%** de una orden a mercado (nivel inicial, nov-2026).

@@ -3,8 +3,8 @@ modo: paper              # paper (simulado) o real. Para dinero real hace falta 
 exchange: bitstamp       # exchange donde opera el bot (bitstamp o kraken)
 fuente_historica: bitstamp  # histórico largo para el backtesting
 # Monedas candidatas. Cada semana el bot elige entre ellas las que mejor suben en
-# relación con su riesgo (como mucho `max_monedas` de estrategia.json: 5, con un 20% del
-# capital como máximo en cada una). Solo monedas grandes y con años de historia; nada de monedas estables.
+# relación con su riesgo (como mucho `max_monedas` de estrategia.json: 5, y al menos 15 €
+# por moneda por el mínimo de 10 € de Bitstamp: con 60 €, como mucho 4). Solo monedas grandes y con años de historia; nada de monedas estables.
 pares:
   - BTC/EUR
   - ETH/EUR

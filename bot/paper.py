@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import csv
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -27,6 +27,14 @@ from .config import RAIZ, Config
 from .estrategia import Parametros, mercado_permite_reanudar, pesos_objetivo
 
 CARPETA = RAIZ / "paper"
+# Bitstamp no acepta órdenes de menos de 10 €. Para que cada moneda tenga una posición que se
+# pueda comprar y vender, el bot reserva al menos 15 € por moneda: con 60 € tiene como mucho 4.
+EUR_POR_MONEDA = 15.0
+
+
+def monedas_posibles(p: Parametros, capital: float) -> Parametros:
+    """Limita `max_monedas` a las que caben con el capital (al menos EUR_POR_MONEDA cada una)."""
+    return replace(p, max_monedas=max(1, min(p.max_monedas, int(capital // EUR_POR_MONEDA))))
 
 
 @dataclass
@@ -88,7 +96,7 @@ def paso_diario(estado: Estado, cierres: pd.DataFrame, precios: dict[str, float]
 
     operaciones: list[dict] = []
     if toca:
-        pesos = pesos_objetivo(cierres, p).iloc[-1].reindex(pares).fillna(0.0).to_numpy()
+        pesos = pesos_objetivo(cierres, monedas_posibles(p, capital)).iloc[-1].reindex(pares).fillna(0.0).to_numpy()
         parado = estado.bloqueado or bool(estado.frenado_desde)
         deseado = np.zeros(len(pares)) if parado else pesos
         unidades = np.array([estado.unidades.get(par, 0.0) for par in pares])

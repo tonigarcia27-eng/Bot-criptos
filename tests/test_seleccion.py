@@ -50,3 +50,12 @@ def test_reactivacion_amplia_pide_la_mitad_de_las_candidatas():
     # solo 3 de 8 en tendencia: no basta (con 3 candidatas habría bastado con 2)
     assert not mercado_permite_reanudar(c, Parametros(), "amplia").iloc[-1]
     assert mercado_permite_reanudar(c.iloc[:, :3], Parametros(), "amplia").iloc[-1]
+
+
+def test_con_poco_capital_tiene_menos_monedas_para_respetar_el_minimo_de_orden():
+    from bot.paper import monedas_posibles
+
+    p = Parametros(max_monedas=5)
+    assert monedas_posibles(p, 60).max_monedas == 4
+    assert monedas_posibles(p, 200).max_monedas == 5
+    assert monedas_posibles(p, 10).max_monedas == 1
