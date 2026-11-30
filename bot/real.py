@@ -78,6 +78,9 @@ def dinero_real_activado(cfg: Config, entorno: dict[str, str]) -> bool:
     return cfg.modo == "real" and entorno.get(VARIABLE_ACTIVACION, "").strip().lower() == "si"
 
 
+ULTIMO_ERROR_RETIRADA = ""
+
+
 def puede_retirar(exchange) -> bool | None:
     """True si la clave puede retirar fondos (peligroso), False si no, None si no se sabe.
 
@@ -97,6 +100,8 @@ def puede_retirar(exchange) -> bool | None:
     except (ccxt.AuthenticationError, ccxt.NetworkError):
         return None
     except ccxt.BaseError as e:
+        global ULTIMO_ERROR_RETIRADA
+        ULTIMO_ERROR_RETIRADA = f"{type(e).__name__}: {str(e)[:300]}"
         # Bitstamp: "This field is required" => la clave SÍ tiene permiso de retirada
         return True if "required" in str(e).lower() else None
 
@@ -115,11 +120,13 @@ def comprobar(cfg: Config, exchange) -> str:
     retirar = puede_retirar(exchange)
     l = [f"Conexión con {nombre(exchange)} correcta.", "", "Saldos en la cuenta:", f"  EUR: {efectivo:,.2f}"]
     l += [f"  {par.split('/')[0]}: {u:.8f}" for par, u in unidades.items() if u > 0]
-    l += ["Solo contado (spot): el bot compra y vende con su propio dinero, sin apalancamiento,", ""]
+    l += ["Solo contado (spot): el bot compra y vende con su propio dinero, sin apalancamiento.", ""]
     try:
         comision = exchange.fetch_trading_fee(cfg.pares[0])
-        l += [f"Tu comisión en {cfg.pares[0]}: orden límite {float(comision['maker']):.2%}, "
-              f"a mercado {float(comision['taker']):.2%}", ""]
+        maker, taker = float(comision["maker"]), float(comision["taker"])
+        if maker > 0.05 or taker > 0.05:   # algunos exchanges la dan ya en % (0.30 = 0,30%)
+            maker, taker = maker / 100, taker / 100
+        l += [f"Tu comisión en {cfg.pares[0]}: orden límite {maker:.2%}, a mercado {taker:.2%}", ""]
     except (ccxt.BaseError, AttributeError, KeyError, TypeError):
         pass
     if retirar is True:
@@ -128,6 +135,8 @@ def comprobar(cfg: Config, exchange) -> str:
         l.append("Bien: la clave no puede retirar fondos.")
     else:
         l.append("Aviso: no se ha podido comprobar el permiso de retirada.")
+        if ULTIMO_ERROR_RETIRADA:
+            l.append(f"  Respuesta del exchange: {ULTIMO_ERROR_RETIRADA}")
     return "\n".join(l)
 
 
