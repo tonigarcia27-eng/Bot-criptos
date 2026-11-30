@@ -15,10 +15,23 @@ def cmd_precios(cfg, _args) -> None:
 
 
 def cmd_descargar(cfg, args) -> None:
+    import ccxt
+
     fuente = args.fuente or cfg.fuente_historica
     ex = crear_exchange(fuente)
+    ex.load_markets()
     for par in cfg.pares:
-        df = actualizar(ex, fuente, par, args.timeframe or cfg.timeframe, args.dias)
+        if par not in ex.markets:
+            print(f"{par}: no cotiza en {fuente}, se omite")
+            continue
+        try:
+            df = actualizar(ex, fuente, par, args.timeframe or cfg.timeframe, args.dias)
+        except ccxt.BaseError as e:
+            print(f"{par}: error al descargar ({e}), se omite")
+            continue
+        if df.empty:
+            print(f"{par}: sin datos")
+            continue
         print(f"{par}: {len(df)} velas desde {df['fecha'].iloc[0]:%Y-%m-%d} hasta {df['fecha'].iloc[-1]:%Y-%m-%d %H:%M}")
 
 
@@ -28,20 +41,24 @@ def cargar_historico(cfg, fuente=None) -> dict:
     for par in cfg.pares:
         ruta = ruta_csv(fuente, par, cfg.timeframe)
         if not ruta.exists():
-            raise SystemExit(f"Falta {ruta}. Ejecuta antes: python -m bot descargar")
+            print(f"Aviso: falta {ruta}; {par} queda fuera (python -m bot descargar)")
+            continue
         datos[par] = cargar(ruta)
+    if not datos:
+        raise SystemExit("No hay datos. Ejecuta antes: python -m bot descargar")
     return datos
 
 
 def cmd_backtest(cfg, args) -> None:
-    from .backtest import comprar_y_mantener, ejecutar
+    from .backtest import comision_de, comprar_y_mantener, ejecutar
     from .estrategia import cierres_diarios
     from .optimizar import cargar_parametros
 
     cierres = cierres_diarios(cargar_historico(cfg, args.fuente))
     p = cargar_parametros()
     desde = args.desde or cierres.index[p.dias_minimos]
-    r = ejecutar(cierres, p, cfg.riesgo, cfg.capital_inicial, desde=desde, hasta=args.hasta)
+    r = ejecutar(cierres, p, cfg.riesgo, cfg.capital_inicial, desde=desde, hasta=args.hasta,
+                 comision=comision_de(cfg.exchange))
     print(f"Parámetros: {p.como_dict()}")
     for k, v in r.metricas.items():
         print(f"  {k}: {v:.4f}")
@@ -92,12 +109,27 @@ def cmd_paper(cfg, args) -> None:
     from .optimizar import cargar_parametros
     from .paper import CARPETA, ejecutar
 
-    if cfg.modo != "paper":
-        raise SystemExit("config.yaml no está en modo paper")
+    # El paper trading nunca toca dinero: sigue funcionando aunque el bot esté en modo real,
+    # para comparar.
     print(ejecutar(cfg, cargar_parametros(), crear_exchange(cfg.exchange), Path(args.carpeta or CARPETA)))
 
 
-def cmd_kraken(cfg, _args) -> None:
+def cmd_seleccion(cfg, args) -> None:
+    from pathlib import Path
+
+    from .estrategia import cierres_diarios
+    from .estudio_seleccion import estudiar, informe
+    from .optimizar import cargar_parametros
+
+    cierres = cierres_diarios(cargar_historico(cfg, args.fuente))
+    texto = informe(estudiar(cierres, cargar_parametros(), cfg, cfg.capital_inicial), cfg, cfg.capital_inicial)
+    salida = Path(args.salida)
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    salida.write_text(texto, encoding="utf-8")
+    print(texto)
+
+
+def cmd_comprobar(cfg, _args) -> None:
     from .real import comprobar
 
     print(comprobar(cfg, crear_exchange(cfg.exchange, con_claves=True)))
@@ -115,7 +147,7 @@ def cmd_real(cfg, args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(prog="bot", description="Bot de trading BTC/ETH/LTC")
+    p = argparse.ArgumentParser(prog="bot", description="Bot de trading de criptomonedas contra EUR")
     p.add_argument("--config", help="ruta a config.yaml")
     sub = p.add_subparsers(dest="comando", required=True)
 
@@ -139,11 +171,16 @@ def main(argv: list[str] | None = None) -> None:
     fr.add_argument("--fuente")
     fr.add_argument("--salida", default="resultados/informe-freno.md")
 
-    pt = sub.add_parser("paper", help="ejecuta un día de paper trading con precios reales de Kraken")
+    se = sub.add_parser("seleccion", help="compara BTC/ETH/LTC con dejar que el bot elija las monedas")
+    se.add_argument("--fuente")
+    se.add_argument("--salida", default="resultados/informe-seleccion.md")
+
+    pt = sub.add_parser("paper", help="ejecuta un día de paper trading con precios reales del exchange")
     pt.add_argument("--carpeta", help="dónde guardar el estado (por defecto paper/)")
 
-    sub.add_parser("kraken", help="comprueba las claves de Kraken y muestra los saldos (no opera)")
-    r = sub.add_parser("real", help="calcula las órdenes del día sobre la cuenta de Kraken; "
+    sub.add_parser("comprobar", aliases=["kraken", "bitstamp"],
+                   help="comprueba las claves del exchange y muestra los saldos (no opera)")
+    r = sub.add_parser("real", help="calcula las órdenes del día sobre la cuenta del exchange; "
                                     "solo las ejecuta con modo: real y BOT_DINERO_REAL=si")
     r.add_argument("--carpeta", help="dónde guardar el estado del modo real (por defecto real/)")
 
@@ -151,7 +188,8 @@ def main(argv: list[str] | None = None) -> None:
     cfg = cargar_config(args.config)
     {"precios": cmd_precios, "descargar": cmd_descargar,
      "backtest": cmd_backtest, "optimizar": cmd_optimizar, "freno": cmd_freno,
-     "paper": cmd_paper, "kraken": cmd_kraken, "real": cmd_real}[args.comando](cfg, args)
+     "seleccion": cmd_seleccion, "paper": cmd_paper, "comprobar": cmd_comprobar,
+     "kraken": cmd_comprobar, "bitstamp": cmd_comprobar, "real": cmd_real}[args.comando](cfg, args)
 
 
 if __name__ == "__main__":

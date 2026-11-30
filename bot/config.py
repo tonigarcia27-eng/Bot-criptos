@@ -6,7 +6,10 @@ from pathlib import Path
 
 import yaml
 
-MONEDAS_PERMITIDAS = {"BTC", "ETH", "LTC"}
+# Monedas estables y fichas que no tiene sentido "invertir" con esta estrategia.
+MONEDAS_EXCLUIDAS = {"USDT", "USDC", "EURC", "EURT", "PAX", "PYUSD", "DAI", "GUSD", "TUSD", "RLUSD", "EUR", "USD", "GBP"}
+MAXIMO_CANDIDATAS = 15        # tope de monedas candidatas, para que la lista siga siendo de monedas grandes
+EXCHANGES = {"bitstamp", "kraken"}
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -43,7 +46,7 @@ class Real:
 @dataclass
 class Config:
     modo: str = "paper"
-    exchange: str = "kraken"
+    exchange: str = "bitstamp"
     fuente_historica: str = "bitstamp"
     pares: list[str] = field(default_factory=lambda: ["BTC/EUR", "ETH/EUR", "LTC/EUR"])
     timeframe: str = "4h"
@@ -54,10 +57,20 @@ class Config:
     def validar(self) -> "Config":
         if self.modo not in {"paper", "real"}:
             raise ValueError(f"modo debe ser 'paper' o 'real', no '{self.modo}'")
+        if self.exchange not in EXCHANGES:
+            raise ValueError(f"exchange debe ser uno de {sorted(EXCHANGES)}, no '{self.exchange}'")
+        if not self.pares:
+            raise ValueError("pares no puede estar vacío")
+        if len(self.pares) > MAXIMO_CANDIDATAS:
+            raise ValueError(f"como mucho {MAXIMO_CANDIDATAS} monedas candidatas en pares")
+        if len(set(self.pares)) != len(self.pares):
+            raise ValueError("hay pares repetidos")
         for par in self.pares:
-            base = par.split("/")[0]
-            if base not in MONEDAS_PERMITIDAS:
-                raise ValueError(f"{par} no está permitido: el bot solo opera BTC, ETH y LTC")
+            base, _, cotiza = par.partition("/")
+            if cotiza != "EUR":
+                raise ValueError(f"{par}: el bot solo opera pares contra EUR")
+            if base in MONEDAS_EXCLUIDAS:
+                raise ValueError(f"{par} no está permitido: es una moneda estable o fiat")
         if not 0 < self.riesgo.perdida_maxima_mensual <= 0.5:
             raise ValueError("riesgo.perdida_maxima_mensual debe estar entre 0 y 0.5")
         f = self.riesgo.freno

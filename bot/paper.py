@@ -1,11 +1,11 @@
-"""Paper trading: el bot opera con dinero simulado y precios reales de Kraken.
+"""Paper trading: el bot opera con dinero simulado y precios reales del exchange (Bitstamp).
 
 Se ejecuta una vez al día (GitHub Actions, poco después de las 00:00 UTC):
-  1. Descarga las velas diarias cerradas de Kraken.
+  1. Descarga las velas diarias cerradas del exchange.
   2. Calcula los pesos de la estrategia con el último cierre.
   3. Si toca (cada `rebalanceo_dias`, por el límite de pérdida mensual o por el
      freno automático),
-     ajusta la cartera simulada al precio actual, con la comisión de Kraken.
+     ajusta la cartera simulada al precio actual, con la comisión del exchange.
   4. Guarda el estado, las operaciones y el resumen en la carpeta `paper/`.
 
 La lógica es la misma que la del backtesting (bot/backtest.py), para que lo
@@ -15,18 +15,26 @@ from __future__ import annotations
 
 import csv
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .backtest import COMISION, DESLIZAMIENTO, rebalancear
+from .backtest import DESLIZAMIENTO, comision_de, rebalancear
 from .config import RAIZ, Config
 from .estrategia import Parametros, mercado_permite_reanudar, pesos_objetivo
 
 CARPETA = RAIZ / "paper"
+# Bitstamp no acepta órdenes de menos de 10 €. Para que cada moneda tenga una posición que se
+# pueda comprar y vender, el bot reserva al menos 15 € por moneda: con 60 € tiene como mucho 4.
+EUR_POR_MONEDA = 15.0
+
+
+def monedas_posibles(p: Parametros, capital: float) -> Parametros:
+    """Limita `max_monedas` a las que caben con el capital (al menos EUR_POR_MONEDA cada una)."""
+    return replace(p, max_monedas=max(1, min(p.max_monedas, int(capital // EUR_POR_MONEDA))))
 
 
 @dataclass
@@ -45,12 +53,14 @@ class Estado:
     historial_mensual: dict[str, float] = field(default_factory=dict)  # mes -> capital al cierre
     maximo_freno: float = 0.0                 # máximo del capital desde el inicio o la última reactivación
     frenado_desde: str = ""                   # fecha en que saltó el freno ("" si no está frenado)
+    exchange: str = "kraken"                  # exchange cuyos precios y comisiones se usan
 
     @classmethod
     def nuevo(cls, cfg: Config, hoy: date, precios: dict[str, float]) -> "Estado":
         return cls(inicio=hoy.isoformat(), capital_inicial=cfg.capital_inicial, efectivo=cfg.capital_inicial,
                    unidades={par: 0.0 for par in cfg.pares}, precios_inicio=dict(precios),
-                   maximo_fin_de_mes=cfg.capital_inicial, maximo_freno=cfg.capital_inicial)
+                   maximo_fin_de_mes=cfg.capital_inicial, maximo_freno=cfg.capital_inicial,
+                   exchange=cfg.exchange)
 
     def capital(self, precios: dict[str, float]) -> float:
         return self.efectivo + sum(u * precios[par] for par, u in self.unidades.items())
@@ -86,13 +96,13 @@ def paso_diario(estado: Estado, cierres: pd.DataFrame, precios: dict[str, float]
 
     operaciones: list[dict] = []
     if toca:
-        pesos = pesos_objetivo(cierres, p).iloc[-1].reindex(pares).fillna(0.0).to_numpy()
+        pesos = pesos_objetivo(cierres, monedas_posibles(p, capital)).iloc[-1].reindex(pares).fillna(0.0).to_numpy()
         parado = estado.bloqueado or bool(estado.frenado_desde)
         deseado = np.zeros(len(pares)) if parado else pesos
         unidades = np.array([estado.unidades.get(par, 0.0) for par in pares])
         # El deslizamiento se aplica al precio: se compra algo más caro y se vende algo más barato.
         unidades, estado.efectivo, hechas = rebalancear(unidades, estado.efectivo, precio, deseado,
-                                                        COMISION + DESLIZAMIENTO)
+                                                        comision_de(cfg.exchange) + DESLIZAMIENTO)
         estado.unidades = dict(zip(pares, map(float, unidades)))
         estado.ultimo_rebalanceo = hoy.isoformat()
         motivo = ("freno" if salta else "fin del freno" if reanuda
@@ -143,13 +153,14 @@ def cargar_estado(carpeta: Path = CARPETA) -> Estado | None:
 
 
 def reiniciar_si_cambia_capital(cfg: Config, carpeta: Path = CARPETA) -> Estado | None:
-    """Si `capital_inicial` de config.yaml no coincide con el de la simulación en curso,
-    archiva la simulación anterior en `carpeta/anteriores/` y devuelve None para empezar
-    otra desde cero con el capital nuevo."""
+    """Si `capital_inicial`, el exchange o la lista de monedas de config.yaml no coinciden con
+    los de la simulación en curso, archiva la simulación anterior en `carpeta/anteriores/` y
+    devuelve None para empezar otra desde cero."""
     estado = cargar_estado(carpeta)
-    if estado is None or estado.capital_inicial == cfg.capital_inicial:
+    if (estado is None or (estado.capital_inicial == cfg.capital_inicial and estado.exchange == cfg.exchange
+                           and set(estado.unidades) == set(cfg.pares))):
         return estado
-    destino = carpeta / "anteriores" / f"{estado.inicio}_{estado.capital_inicial:g}eur"
+    destino = carpeta / "anteriores" / f"{estado.inicio}_{estado.capital_inicial:g}eur_{estado.exchange}"
     destino.mkdir(parents=True, exist_ok=True)
     for nombre in ("estado.json", "diario.csv", "operaciones.csv", "RESUMEN.md"):
         if (carpeta / nombre).exists():
@@ -205,9 +216,13 @@ def resumen(estado: Estado, precios: dict[str, float], carpeta: Path = CARPETA, 
         "| Moneda | Cantidad | Precio | Valor | % del capital |",
         "|---|---|---|---|---|",
     ]
-    for par, u in estado.unidades.items():
+    en_cartera = {par: u for par, u in estado.unidades.items() if u * precios[par] >= 0.01}
+    for par, u in en_cartera.items():
         v = u * precios[par]
         l.append(f"| {par} | {u:.6f} | {precios[par]:,.2f} | {v:,.2f} EUR | {v / capital:.1%} |")
+    if not en_cartera:
+        l.append("| (todo en euros) | | | | |")
+    l += ["", "Monedas candidatas: " + ", ".join(p.split("/")[0] for p in estado.unidades)]
     if estado.historial_mensual:
         l += ["", "## Meses cerrados", "", "| Mes | Capital al cierre | Rentabilidad |", "|---|---|---|"]
         previo = estado.capital_inicial
@@ -225,8 +240,10 @@ def resumen(estado: Estado, precios: dict[str, float], carpeta: Path = CARPETA, 
     return "\n".join(l)
 
 
-def cierres_kraken(exchange, pares: list[str], dias: int = 200) -> pd.DataFrame:
-    """Velas diarias cerradas de Kraken (se descarta la de hoy, que aún no ha cerrado)."""
+def cierres_exchange(exchange, pares: list[str], dias: int = 200) -> pd.DataFrame:
+    """Velas diarias cerradas del exchange (se descarta la de hoy, que aún no ha cerrado).
+
+    Una moneda con menos historia tiene huecos al principio: no se elige hasta tener bastante."""
     hoy = pd.Timestamp.now(tz="UTC").normalize()
     series = {}
     for par in pares:
@@ -234,14 +251,29 @@ def cierres_kraken(exchange, pares: list[str], dias: int = 200) -> pd.DataFrame:
         df = pd.DataFrame(velas, columns=["timestamp", "open", "high", "low", "close", "volume"])
         df.index = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
         series[par] = df.loc[df.index < hoy, "close"]
-    return pd.DataFrame(series).dropna()
+    return pd.DataFrame(series).dropna(how="all")
+
+
+cierres_kraken = cierres_exchange  # nombre antiguo
+
+
+def comprobar_pares(exchange, pares: list[str]) -> None:
+    """Para con un mensaje claro si alguna moneda de config.yaml no cotiza en el exchange."""
+    exchange.load_markets()
+    mercados = getattr(exchange, "markets", None)
+    if not mercados:
+        return
+    faltan = [par for par in pares if par not in mercados]
+    if faltan:
+        raise SystemExit(f"{', '.join(faltan)} no cotiza(n) en {exchange.id}: quítalos de `pares` en config.yaml")
 
 
 def ejecutar(cfg: Config, p: Parametros, exchange, carpeta: Path = CARPETA) -> str:
     from .exchange import precio_actual
 
     hoy = datetime.now(timezone.utc).date()
-    cierres = cierres_kraken(exchange, cfg.pares, dias=max(200, p.dias_minimos + 10))
+    comprobar_pares(exchange, cfg.pares)
+    cierres = cierres_exchange(exchange, cfg.pares, dias=max(200, p.dias_minimos + 10))
     precios = {par: precio_actual(exchange, par) for par in cfg.pares}
     estado = reiniciar_si_cambia_capital(cfg, carpeta) or Estado.nuevo(cfg, hoy, precios)
     operaciones = paso_diario(estado, cierres, precios, hoy, p, cfg)

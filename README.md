@@ -1,50 +1,53 @@
 # Bot-criptos
 
-Bot de trading que opera **solo BTC, ETH y LTC** contra EUR en **Kraken**.
-Empieza en **paper trading** (operaciones simuladas con precios reales) y solo
-pasará a dinero real cuando lo decidas tú.
+Bot de trading de criptomonedas contra EUR en **Bitstamp**. Cada semana **elige él mismo**
+en qué monedas estar, entre 12 monedas grandes (BTC, ETH, LTC, XRP, SOL, ADA, LINK, DOT,
+AVAX, DOGE, BCH y XLM), buscando la mejor subida con un riesgo moderado.
+Funciona en **paper trading** (simulado con precios reales) y solo opera con dinero real
+cuando lo enciendes tú con dos llaves (ver [`docs/claves-bitstamp.md`](docs/claves-bitstamp.md)).
 
-> Aviso: ninguna estrategia garantiza beneficios. El bot prioriza limitar pérdidas
-> (riesgo máximo por operación y límite de pérdida mensual).
+> Aviso: ninguna estrategia garantiza beneficios. Puedes perder dinero. El bot prioriza
+> limitar pérdidas (freno automático, límite mensual y tope de capital).
 
 ## Estrategia
 
-**Rotación por momentum con filtro de tendencia** (detalles en [`bot/estrategia.py`](bot/estrategia.py)):
+**Rotación por momentum con selección de monedas** (detalles en [`bot/estrategia.py`](bot/estrategia.py)):
 
-- Una vez por semana, con el cierre diario, el bot decide cuánto tener de cada moneda (máximo 1/3 del capital en cada una).
-- Solo mantiene una moneda si está por encima de su media de 50 días **y** ha subido en los últimos 60 días. Si no, esa parte queda en euros.
+- Una vez por semana, con el cierre diario, mira las 12 monedas candidatas de [`config.yaml`](config.yaml).
+- Solo considera las que están en tendencia alcista: por encima de su media de 50 días **y** con subida en los últimos 60 días.
+- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad), repartiendo el capital a partes iguales entre los huecos (como mucho 1/5 en cada una). Como Bitstamp no acepta órdenes de menos de 10 €, reserva al menos 15 € por moneda: **con 55 € tiene como mucho 3, con un tercio en cada una**. Si hay menos en tendencia, el resto queda en euros.
 - Si una moneda está muy volátil, compra menos de ella (volatilidad objetivo del 50% anual).
 - Si en un mes el capital cae un 6%, vende todo y espera al mes siguiente.
-- **Freno automático**: si el capital cae un 20% desde su máximo, vende todo y se queda en euros. Pasados
-  al menos 30 días, vuelve a operar solo cuando al menos 2 de las 3 monedas están en tendencia alcista.
-  No hace falta reactivarlo a mano. Estudio en [`docs/informe-freno.md`](docs/informe-freno.md).
+- **Freno automático**: si el capital cae un 20% desde su máximo (con 55 €, por debajo de 44 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos la mitad de las monedas candidatas están en tendencia alcista.
 
-Resultado en la prueba fuera de muestra (diciembre 2022 a noviembre 2026, con datos que no se usaron para elegir los parámetros):
-**+12,6% anual con una caída máxima del -25%**, frente a +14,2% anual y -58% de caída de comprar y mantener.
-El informe completo está en [`docs/informe-backtesting.md`](docs/informe-backtesting.md).
+Resultado en la prueba limpia (diciembre 2022 a noviembre 2026, comisiones y mínimo de 10 € de Bitstamp incluidos):
+con **50 €** (mismas 3 monedas que con 55 €), **+34,8% anual con una caída máxima del -32%**, frente a +18,2% y -23% usando solo BTC, ETH y LTC.
+Pero en el histórico completo desde 2018 gana menos (+17,9% frente a +21,0%) y cae más (-50% frente a -38%).
+Estudio completo y **avisos importantes** en [`docs/informe-seleccion.md`](docs/informe-seleccion.md).
 
-Lo que **no** hace: ganar todos los meses. Gana en pocas rachas fuertes (38% de meses en positivo) y en los
-mercados bajistas se queda en euros. Para retirar beneficios conviene hacerlo solo cuando el capital esté
-por encima de su máximo anterior.
+Lo que **no** hace: ganar todos los meses. Gana en pocas rachas fuertes (un tercio de los meses
+en positivo) y en los mercados bajistas se queda en euros.
 
 ## Plan
 
 1. ✅ Base del bot: configuración, conexión a Kraken y descarga de datos.
 2. ✅ Estrategia y backtesting con 8 años de datos y validación fuera de muestra.
 3. ✅ **Paper trading** diario con precios reales de Kraken, registro de operaciones y resumen mensual.
-4. **Dinero real** con poco capital, tras 1–2 meses de paper trading.
+4. ✅ Bitstamp y selección automática de monedas.
+5. **Dinero real** con poco capital (preparado, apagado hasta que lo enciendas).
 
 ## Uso
 
 ```bash
 pip install -r requirements.txt
-python -m bot precios                  # precio actual de BTC, ETH y LTC en Kraken
-python -m bot descargar --dias 3000    # ~8 años de velas de 4h en data/
+python -m bot precios                  # precio actual de cada moneda candidata
+python -m bot descargar --dias 3000    # ~8 años de velas de 4h de Bitstamp en data/
+python -m bot seleccion                # compara BTC/ETH/LTC con dejar elegir al bot
 python -m bot backtest                 # prueba los parámetros de estrategia.json
 python -m bot optimizar                # busca parámetros y escribe resultados/informe.md
 python -m bot freno                    # estudia el freno automático y escribe resultados/informe-freno.md
 python -m bot paper                    # un día de paper trading (estado en paper/)
-python -m bot kraken                   # comprueba las claves de Kraken (no opera)
+python -m bot comprobar                # comprueba las claves del exchange (no opera)
 python -m pytest -q                    # tests
 ```
 
@@ -53,49 +56,32 @@ Si cambias `capital_inicial`, el paper trading empieza de nuevo con ese capital 
 
 ### Desde GitHub, sin instalar nada
 
-- **Actions → Descargar datos → Run workflow**: comprueba la conexión con Kraken y guarda el histórico en la rama `datos`.
+- **Actions → Descargar datos → Run workflow**: guarda el histórico de Bitstamp en la rama `datos`.
 - **Actions → Backtesting → Run workflow**: repite la optimización y publica el informe en el resumen de la ejecución.
 
 ## Paper trading
 
 Cada día a las 00:15 UTC, GitHub Actions ejecuta `python -m bot paper`: descarga las velas
-diarias de Kraken, decide y simula las órdenes al precio real con la comisión de Kraken.
-El estado se guarda en la rama [`paper`](../../tree/paper):
+diarias de Bitstamp, decide y simula las órdenes al precio real con la comisión de Bitstamp.
+El estado se guarda en la rama [`paper`](../../tree/paper) (`RESUMEN.md`, `operaciones.csv`, `diario.csv`).
+Al cambiar de exchange, de monedas o de capital, la simulación empieza de nuevo y la anterior se guarda en `anteriores/`.
 
-- [`RESUMEN.md`](../../blob/paper/RESUMEN.md): capital, cartera, rentabilidad frente a comprar y mantener,
-  meses cerrados y **beneficio retirable** (lo que el capital supera su mejor cierre de mes anterior).
-- `operaciones.csv`: cada compra y venta simulada.
-- `diario.csv`: capital y precios de cada día.
+## Dinero real en Bitstamp
 
-Para lanzarlo a mano: **Actions → Paper trading → Run workflow** (si ya se ejecutó ese día, no repite operaciones).
-Para empezar de cero, borra la rama `paper`.
+1. Crea la clave de API **sin permiso de retirada** y guárdala en GitHub como *secrets*
+   `BITSTAMP_API_KEY` y `BITSTAMP_API_SECRET`: paso a paso en [`docs/claves-bitstamp.md`](docs/claves-bitstamp.md).
+2. **Actions → Comprobar exchange → Run workflow**: comprueba la clave, enseña saldos y comisión,
+   y hace un ensayo de las órdenes de hoy sin enviar ninguna.
+3. Para encenderlo hacen falta **dos llaves a la vez**: `modo: real` en `config.yaml` **y** la
+   variable del repositorio `BOT_DINERO_REAL=si`. Entonces **Actions → Dinero real** opera cada día
+   a las 00:30 UTC y guarda su estado en la rama `real`. Para pararlo, borra la variable.
 
-## Datos históricos
+Aun así, el bot no opera si la clave puede retirar fondos y nunca gestiona más de
+`real.capital_maximo` euros (55 ahora).
 
-La API pública de Kraken solo devuelve las últimas ~720 velas, así que el
-histórico largo para el backtesting se toma de **Bitstamp** (mismos pares en EUR,
-precios prácticamente idénticos). El bot opera siempre en Kraken.
+**Órdenes límite.** El bot pone órdenes límite *solo-maker* al mejor precio de su lado del libro,
+que en Bitstamp pagan un **0,30%** en vez del **0,40%** de una orden a mercado (nivel inicial, nov-2026).
+Cada orden se deja 1 minuto; si no se ha llenado, se cancela y se vuelve a poner, hasta 5 veces.
+Lo que quede se ejecuta a mercado, para no quedarse a medias.
 
-## Conexión con Kraken (dinero real apagado)
-
-El modo paper **no necesita claves**. Para conectar el bot a tu cuenta de Kraken sigue
-[`docs/claves-kraken.md`](docs/claves-kraken.md): crea una clave **sin permiso de retirada**
-y guárdala en GitHub como *secrets* `KRAKEN_API_KEY` y `KRAKEN_API_SECRET` (o en un `.env`
-local, copiando `.env.example`; el `.env` nunca se sube).
-
-```bash
-python -m bot kraken   # comprueba las claves, muestra saldos y avisa si la clave puede retirar
-python -m bot real     # ensayo: calcula las órdenes de hoy y Kraken las valida sin ejecutarlas
-```
-
-El dinero real solo se activa con **dos llaves a la vez**: `modo: real` en `config.yaml`
-**y** la variable `BOT_DINERO_REAL=si`. Aun así, el bot no opera si la clave puede retirar
-fondos y nunca gestiona más de `real.capital_maximo` euros.
-
-**Órdenes límite.** El bot no compra ni vende a mercado: pone órdenes límite *post-only* al
-mejor precio de su lado del libro, que en Kraken Pro pagan un **0,40%** en vez del **0,80%**
-de una orden a mercado (nivel inicial, nov-2026). Cada orden se deja 1 minuto; si no se ha
-llenado, se cancela y se vuelve a poner al nuevo precio, hasta 5 veces. Lo que quede sin
-llenar se ejecuta a mercado, para no quedarse a medias. El backtest y el paper trading usan
-la comisión de las órdenes límite más un 0,05% de margen. Ningún workflow de GitHub
-activa el dinero real; **Actions → Comprobar Kraken** solo hace la comprobación y el ensayo.
+Kraken sigue disponible con `exchange: kraken` (claves en [`docs/claves-kraken.md`](docs/claves-kraken.md)).

@@ -1,0 +1,61 @@
+name: Estudio de selección de monedas
+# Compara "solo BTC, ETH y LTC" con "el bot elige entre las monedas candidatas de
+# config.yaml". Publica el informe en el resumen de la ejecución y en la rama
+# `estudio-seleccion` (archivo informe-seleccion.md).
+on:
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Días de histórico"
+        default: "3000"
+  pull_request:
+    paths:
+      - "bot/**"
+      - "config.yaml"
+      - "estrategia.json"
+      - ".github/workflows/seleccion.yml"
+permissions:
+  contents: write
+concurrency:
+  group: estudio-seleccion
+  cancel-in-progress: true
+jobs:
+  seleccion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Histórico de las monedas candidatas (Bitstamp)
+        run: python -m bot descargar --dias "${{ inputs.dias || '3000' }}"
+      - name: Orden mínima en Bitstamp
+        run: |
+          python - <<'PY' | tee resultados-minimos.txt
+          from bot.config import cargar_config
+          from bot.exchange import crear_exchange
+          ex = crear_exchange("bitstamp"); ex.load_markets()
+          for par in cargar_config().pares:
+              m = ex.markets.get(par)
+              if m:
+                  print(par, "mínimo EUR:", m["limits"]["cost"]["min"], "· mínimo cantidad:", m["limits"]["amount"]["min"])
+          PY
+      - name: Estudio
+        run: |
+          python -m bot seleccion --salida resultados/informe-seleccion.md
+          cat resultados/informe-seleccion.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar en la rama estudio-seleccion
+        run: |
+          mkdir -p /tmp/estudio && cp resultados/informe-seleccion.md resultados-minimos.txt /tmp/estudio/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan estudio-tmp
+          git rm -rq --cached .
+          git clean -fdxq -e .git
+          cp /tmp/estudio/* .
+          git add -A
+          git commit -qm "Estudio de selección $(date -u +%F)"
+          git push -f origin HEAD:estudio-seleccion

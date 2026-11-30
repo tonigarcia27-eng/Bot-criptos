@@ -1,13 +1,25 @@
-# Configuración del bot. Solo se permiten BTC, ETH y LTC.
+# Configuración del bot.
 modo: paper              # paper (simulado) o real. Para dinero real hace falta ADEMÁS BOT_DINERO_REAL=si
-exchange: kraken         # exchange donde opera el bot
-fuente_historica: bitstamp  # Kraken solo da ~720 velas; Bitstamp tiene años de histórico en EUR
+exchange: bitstamp       # exchange donde opera el bot (bitstamp o kraken)
+fuente_historica: bitstamp  # histórico largo para el backtesting
+# Monedas candidatas. Cada semana el bot elige entre ellas las que mejor suben en
+# relación con su riesgo (como mucho `max_monedas` de estrategia.json: 5, y al menos 15 €
+# por moneda por el mínimo de 10 € de Bitstamp: con 55 €, como mucho 3). Solo monedas grandes y con años de historia; nada de monedas estables.
 pares:
   - BTC/EUR
   - ETH/EUR
   - LTC/EUR
+  - XRP/EUR
+  - SOL/EUR
+  - ADA/EUR
+  - LINK/EUR
+  - DOT/EUR
+  - AVAX/EUR
+  - DOGE/EUR
+  - BCH/EUR
+  - XLM/EUR
 timeframe: 4h             # velas que se descargan; la estrategia trabaja con el cierre diario
-capital_inicial: 200     # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
+capital_inicial: 55      # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
 
 riesgo:
   perdida_maxima_mensual: 0.06 # si el mes pierde un 6%, el bot vende todo y espera al mes siguiente
@@ -18,4 +30,4 @@ riesgo:
     reactivar: amplia          # ...y vuelve sola cuando al menos 2 de las 3 monedas estén en tendencia alcista
 
 real:
-  capital_maximo: 200    # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más
+  capital_maximo: 55     # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más

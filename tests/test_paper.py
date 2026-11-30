@@ -61,5 +61,5 @@ def test_cambiar_capital_reinicia_la_simulacion(tmp_path):
     assert reiniciar_si_cambia_capital(Config(capital_inicial=estado.capital_inicial), tmp_path) == estado
     assert reiniciar_si_cambia_capital(Config(capital_inicial=200), tmp_path) is None
     assert not (tmp_path / "estado.json").exists() and not (tmp_path / "diario.csv").exists()
-    archivado = tmp_path / "anteriores" / f"{estado.inicio}_{estado.capital_inicial:g}eur"
+    archivado = tmp_path / "anteriores" / f"{estado.inicio}_{estado.capital_inicial:g}eur_{estado.exchange}"
     assert (archivado / "estado.json").exists() and (archivado / "diario.csv").exists()

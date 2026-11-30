@@ -1,0 +1,42 @@
+name: Comprobar exchange
+# Solo se lanza a mano (Actions → Comprobar exchange → Run workflow).
+# Comprueba las claves del exchange de config.yaml (Bitstamp) y hace un ENSAYO:
+# calcula las órdenes del día sobre los saldos reales SIN EJECUTAR NINGUNA.
+# Este workflow nunca opera con dinero real: no define BOT_DINERO_REAL.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}   # si el bot falla, el paso sale en rojo
+    env:
+      BITSTAMP_API_KEY: ${{ secrets.BITSTAMP_API_KEY }}
+      BITSTAMP_API_SECRET: ${{ secrets.BITSTAMP_API_SECRET }}
+      KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
+      KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Comprobar que las claves están en los secrets
+        run: |
+          EX=$(python -c "from bot.config import cargar_config; print(cargar_config().exchange.upper())")
+          CLAVE="${EX}_API_KEY"; SECRETO="${EX}_API_SECRET"
+          if [ -z "${!CLAVE}" ] || [ -z "${!SECRETO}" ]; then
+            echo "::error::Faltan los secrets ${CLAVE} y/o ${SECRETO} en Settings → Secrets and variables → Actions (pestaña Secrets, apartado Repository secrets)."
+            exit 1
+          fi
+      - name: Comprobar claves y saldos
+        run: |
+          python -m bot comprobar | tee /tmp/comprobar.txt
+          { echo '```'; cat /tmp/comprobar.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q PELIGRO /tmp/comprobar.txt
+      - name: Ensayo de las órdenes de hoy (no se ejecuta nada)
+        run: python -m bot real --carpeta /tmp/real-ensayo | tee -a "$GITHUB_STEP_SUMMARY"
