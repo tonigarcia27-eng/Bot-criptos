@@ -3,15 +3,15 @@
 ## Conclusión
 
 - **Elegida: selección entre 12 monedas, máximo 5 a la vez, y como mínimo 15 € por moneda.**
-  Con 60 € eso son **4 monedas como máximo**; a partir de 75 €, 5.
-- Por qué el mínimo: Bitstamp no acepta órdenes de menos de **10 €**. Con 60 € repartidos en 5
-  monedas, muchas órdenes no llegan y el bot se queda a medias (en el backtest con 60 € y 5 monedas
-  pierde un -5% al año en la prueba limpia por eso).
-- **Con 60 € y máximo 4**: en la prueba limpia (dic-2022 a hoy) **+24,7% al año, caída máxima -27%**,
-  frente a +17,3% y -23% usando solo BTC, ETH y LTC. Antes de 2022 también gana (+34,9% frente a +31,1%),
-  pero en el histórico completo empata (+24,7% frente a +25,0%) **con más caída (-48% frente a -40%)**.
-- **Con 200 € y máximo 5** el resultado era claramente mejor (+37,5% al año, caída -26% en la prueba limpia):
-  con más capital la selección funciona mejor porque reparte en más monedas.
+  Con 50 € eso son **3 monedas como máximo**; desde 60 €, 4; desde 75 €, 5.
+- Por qué el mínimo: Bitstamp no acepta órdenes de menos de **10 €**. Con 50 € repartidos en 4 o 5
+  monedas, casi ninguna orden llega al mínimo y el bot apenas opera (ver las filas de máx. 4 y 5 abajo).
+- **Con 50 € y máximo 3**: en la prueba limpia (dic-2022 a hoy) **+34,8% al año, caída máxima -32%**,
+  frente a +18,2% y -23% usando solo BTC, ETH y LTC. Antes de 2022 también gana (+29,6% frente a +22,7%),
+  pero **con más caída (-45% frente a -33%)**, y en el histórico completo pierde: +17,9% frente a +21,0%,
+  con una caída del -50% frente a -38%.
+- Es decir: con 50 € la selección **puede ganar más, pero arriesga más** que quedarse en BTC, ETH y LTC.
+  Con 200 € y máximo 5 el resultado era más sólido (+37,5% al año y -26% de caída en la prueba limpia).
 - Cambiar los días del momentum (30 o 90 en vez de 60) cambia mucho el resultado: la estrategia es
   sensible y **los resultados futuros pueden ser bastante peores**.
 - Sesgo de supervivencia: las 12 candidatas son monedas que hoy siguen siendo grandes. Espera menos
@@ -19,9 +19,9 @@
 
 Generado con `python -m bot seleccion` (Actions → Estudio de selección de monedas).
 
-# Con 60 € (el capital actual)
+# Con 50 € (el capital actual)
 
-Exchange: Bitstamp · comisión orden límite 0.30% + 0.05% de margen · capital 60 € · mismos frenos de riesgo (pérdida mensual 6%, freno 20% desde el máximo).
+Exchange: Bitstamp · comisión orden límite 0.30% + 0.05% de margen · capital 50 € · mismos frenos de riesgo (pérdida mensual 6%, freno 20% desde el máximo).
 
 Monedas candidatas (desde cuándo hay datos): BTC (2018-09), ETH (2018-09), LTC (2018-09), XRP (2018-09), SOL (2022-08), ADA (2021-11), LINK (2020-10), DOT (2022-08), AVAX (2022-03), DOGE (2022-12), BCH (2018-09), XLM (2020-05)
 
@@ -31,14 +31,14 @@ Comprar y mantener BTC+ETH+LTC: +14.1% al año
 
 | Opción | Al año | Peor caída | Sharpe | Meses + | Peor mes | Operaciones/año |
 |---|---|---|---|---|---|---|
-| Actual: BTC, ETH y LTC | +17.3% | -23% | 0.75 | 38% | -11.1% | 31 |
-| Selección entre 12, máx. 2 monedas | +35.2% | -32% | 1.08 | 33% | -11.8% | 48 |
-| Selección entre 12, máx. 3 monedas | +33.9% | -32% | 1.11 | 33% | -11.6% | 59 |
-| Selección entre 12, máx. 4 monedas | +24.7% | -27% | 0.93 | 31% | -11.7% | 56 |
-| Selección entre 12, máx. 5 monedas | -5.3% | -27% | -0.55 | 4% | -9.2% | 14 |
-| Selección entre 12, máx. 3, más prudente (vol 30%) | +17.0% | -24% | 0.89 | 33% | -7.2% | 43 |
-| Selección entre 12, máx. 3, momentum 30 días | -7.0% | -49% | -0.14 | 31% | -11.7% | 60 |
-| Selección entre 12, máx. 3, momentum 90 días | -1.5% | -33% | 0.07 | 29% | -11.6% | 48 |
+| Actual: BTC, ETH y LTC | +18.2% | -23% | 0.78 | 40% | -11.5% | 30 |
+| Selección entre 12, máx. 2 monedas | +38.1% | -32% | 1.13 | 33% | -11.8% | 47 |
+| Selección entre 12, máx. 3 monedas | +34.8% | -32% | 1.12 | 33% | -11.6% | 55 |
+| Selección entre 12, máx. 4 monedas | -6.5% | -29% | -0.69 | 2% | -10.7% | 12 |
+| Selección entre 12, máx. 5 monedas | -0.8% | -4% | -0.82 | 0% | -3.1% | 1 |
+| Selección entre 12, máx. 3, más prudente (vol 30%) | +14.4% | -19% | 0.87 | 35% | -7.2% | 33 |
+| Selección entre 12, máx. 3, momentum 30 días | -9.2% | -41% | -0.34 | 25% | -8.9% | 50 |
+| Selección entre 12, máx. 3, momentum 90 días | +2.0% | -33% | 0.21 | 27% | -11.6% | 42 |
 
 ## Antes (2018 a nov-2022)
 
@@ -46,14 +46,14 @@ Comprar y mantener BTC+ETH+LTC: +59.9% al año
 
 | Opción | Al año | Peor caída | Sharpe | Meses + | Peor mes | Operaciones/año |
 |---|---|---|---|---|---|---|
-| Actual: BTC, ETH y LTC | +31.1% | -40% | 0.99 | 40% | -12.9% | 34 |
-| Selección entre 12, máx. 2 monedas | +37.4% | -37% | 1.05 | 44% | -11.6% | 44 |
-| Selección entre 12, máx. 3 monedas | +29.9% | -47% | 0.91 | 42% | -18.3% | 53 |
-| Selección entre 12, máx. 4 monedas | +34.9% | -41% | 1.03 | 40% | -19.5% | 50 |
-| Selección entre 12, máx. 5 monedas | +27.8% | -35% | 0.93 | 40% | -11.0% | 49 |
-| Selección entre 12, máx. 3, más prudente (vol 30%) | +14.0% | -27% | 0.75 | 44% | -12.5% | 33 |
-| Selección entre 12, máx. 3, momentum 30 días | +48.7% | -31% | 1.29 | 46% | -9.8% | 66 |
-| Selección entre 12, máx. 3, momentum 90 días | +27.3% | -29% | 0.95 | 29% | -10.1% | 38 |
+| Actual: BTC, ETH y LTC | +22.7% | -33% | 0.80 | 42% | -13.9% | 28 |
+| Selección entre 12, máx. 2 monedas | +36.4% | -38% | 1.05 | 44% | -11.6% | 41 |
+| Selección entre 12, máx. 3 monedas | +29.6% | -45% | 0.91 | 42% | -18.3% | 48 |
+| Selección entre 12, máx. 4 monedas | +26.7% | -36% | 0.89 | 38% | -13.8% | 47 |
+| Selección entre 12, máx. 5 monedas | +26.0% | -36% | 0.91 | 40% | -11.0% | 39 |
+| Selección entre 12, máx. 3, más prudente (vol 30%) | +14.4% | -29% | 0.78 | 42% | -12.5% | 27 |
+| Selección entre 12, máx. 3, momentum 30 días | +51.7% | -31% | 1.33 | 46% | -9.8% | 64 |
+| Selección entre 12, máx. 3, momentum 90 días | +34.2% | -29% | 1.09 | 31% | -10.1% | 39 |
 
 ## Todo el histórico
 
@@ -61,18 +61,18 @@ Comprar y mantener BTC+ETH+LTC: +35.0% al año
 
 | Opción | Al año | Peor caída | Sharpe | Meses + | Peor mes | Operaciones/año |
 |---|---|---|---|---|---|---|
-| Actual: BTC, ETH y LTC | +25.0% | -40% | 0.91 | 38% | -12.9% | 36 |
-| Selección entre 12, máx. 2 monedas | +22.8% | -50% | 0.78 | 40% | -11.6% | 47 |
-| Selección entre 12, máx. 3 monedas | +17.3% | -49% | 0.66 | 34% | -18.3% | 57 |
-| Selección entre 12, máx. 4 monedas | +24.7% | -48% | 0.86 | 36% | -19.5% | 62 |
-| Selección entre 12, máx. 5 monedas | +26.9% | -41% | 0.96 | 37% | -11.0% | 65 |
-| Selección entre 12, máx. 3, más prudente (vol 30%) | +12.9% | -38% | 0.69 | 40% | -12.5% | 48 |
-| Selección entre 12, máx. 3, momentum 30 días | +31.4% | -44% | 1.00 | 41% | -12.9% | 77 |
-| Selección entre 12, máx. 3, momentum 90 días | +15.3% | -48% | 0.65 | 23% | -10.6% | 47 |
+| Actual: BTC, ETH y LTC | +21.0% | -38% | 0.80 | 39% | -13.9% | 31 |
+| Selección entre 12, máx. 2 monedas | +22.6% | -49% | 0.79 | 39% | -11.6% | 44 |
+| Selección entre 12, máx. 3 monedas | +17.9% | -50% | 0.67 | 34% | -18.3% | 54 |
+| Selección entre 12, máx. 4 monedas | +19.3% | -45% | 0.74 | 34% | -14.9% | 57 |
+| Selección entre 12, máx. 5 monedas | +27.4% | -43% | 1.00 | 37% | -11.0% | 58 |
+| Selección entre 12, máx. 3, más prudente (vol 30%) | +10.7% | -41% | 0.61 | 39% | -12.5% | 42 |
+| Selección entre 12, máx. 3, momentum 30 días | +32.5% | -45% | 1.01 | 41% | -12.9% | 75 |
+| Selección entre 12, máx. 3, momentum 90 días | +17.3% | -48% | 0.70 | 24% | -10.6% | 49 |
 
 ## Qué monedas compró (prueba limpia, máx. 3)
 
-BTC (17), SOL (16), ETH (15), LINK (13), BCH (10), ADA (10), XLM (9), AVAX (7), LTC (6), XRP (6), DOGE (4), DOT (1)
+BTC (17), ETH (15), SOL (14), LINK (11), BCH (9), XLM (9), ADA (9), LTC (8), XRP (7), AVAX (5), DOGE (4)
 
 ## Avisos
 
