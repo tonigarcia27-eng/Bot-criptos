@@ -1,5 +1,5 @@
 # Configuración del bot.
-modo: paper              # paper (simulado) o real. Para dinero real hace falta ADEMÁS BOT_DINERO_REAL=si
+modo: real               # paper (simulado) o real. Para dinero real hace falta ADEMÁS BOT_DINERO_REAL=si
 exchange: bitstamp       # exchange donde opera el bot (bitstamp o kraken)
 fuente_historica: bitstamp  # histórico largo para el backtesting
 # Monedas candidatas. Cada semana el bot elige entre ellas las que mejor suben en
