@@ -19,7 +19,7 @@ pares:
   - BCH/EUR
   - XLM/EUR
 timeframe: 4h             # velas que se descargan; la estrategia trabaja con el cierre diario
-capital_inicial: 200     # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
+capital_inicial: 60      # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
 
 riesgo:
   perdida_maxima_mensual: 0.06 # si el mes pierde un 6%, el bot vende todo y espera al mes siguiente
@@ -30,4 +30,4 @@ riesgo:
     reactivar: amplia          # ...y vuelve sola cuando al menos 2 de las 3 monedas estén en tendencia alcista
 
 real:
-  capital_maximo: 200    # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más
+  capital_maximo: 60     # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más
