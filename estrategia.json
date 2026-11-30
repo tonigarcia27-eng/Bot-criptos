@@ -4,5 +4,5 @@
   "vol_objetivo": 0.5,
   "vol_ventana": 20,
   "rebalanceo_dias": 7,
-  "max_monedas": 3
+  "max_monedas": 5
 }

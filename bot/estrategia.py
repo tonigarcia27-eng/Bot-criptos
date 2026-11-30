@@ -8,8 +8,8 @@ Una vez a la semana, con velas diarias, sobre la lista de monedas candidatas (`p
      `max_monedas` que mejor suben *en relación con su riesgo* (subida de los
      últimos `momentum` días dividida por su volatilidad). Así prefiere una
      moneda que sube de forma estable a otra que sube lo mismo dando bandazos.
-  3. Cada moneda elegida ocupa como máximo 1/`max_monedas` del capital (1/3 con
-     3 monedas). Si hay menos monedas en tendencia, el resto queda en euros.
+  3. Cada moneda elegida ocupa como máximo 1/`max_monedas` del capital (1/5 con
+     5 monedas). Si hay menos monedas en tendencia, el resto queda en euros.
   4. Control de volatilidad: si una moneda se mueve mucho (volatilidad anual
      por encima de `vol_objetivo`), se compra menos de ella en proporción.
 
@@ -36,7 +36,7 @@ class Parametros:
     vol_objetivo: float = 0.5  # volatilidad anual objetivo por moneda (0 = sin control)
     vol_ventana: int = 20      # días para medir la volatilidad
     rebalanceo_dias: int = 7   # cada cuántos días se ajusta la cartera
-    max_monedas: int = 3       # cuántas monedas como máximo tiene a la vez (las mejores del momento)
+    max_monedas: int = 5       # cuántas monedas como máximo tiene a la vez (las mejores del momento)
 
     def como_dict(self) -> dict:
         return asdict(self)
