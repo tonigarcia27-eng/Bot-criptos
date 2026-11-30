@@ -15,7 +15,7 @@ cuando lo enciendes tú con dos llaves (ver [`docs/claves-bitstamp.md`](docs/cla
 
 - Una vez por semana, con el cierre diario, mira las 12 monedas candidatas de [`config.yaml`](config.yaml).
 - Solo considera las que están en tendencia alcista: por encima de su media de 50 días **y** con subida en los últimos 60 días.
-- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad), con un máximo de 1/5 del capital en cada una. Como Bitstamp no acepta órdenes de menos de 10 €, reserva al menos 15 € por moneda: **con 60 € tiene como mucho 4**. Si hay menos en tendencia, el resto queda en euros.
+- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad), repartiendo el capital a partes iguales entre los huecos (como mucho 1/5 en cada una). Como Bitstamp no acepta órdenes de menos de 10 €, reserva al menos 15 € por moneda: **con 60 € tiene como mucho 4, con un 25% en cada una**. Si hay menos en tendencia, el resto queda en euros.
 - Si una moneda está muy volátil, compra menos de ella (volatilidad objetivo del 50% anual).
 - Si en un mes el capital cae un 6%, vende todo y espera al mes siguiente.
 - **Freno automático**: si el capital cae un 20% desde su máximo (con 60 €, por debajo de 48 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos la mitad de las monedas candidatas están en tendencia alcista.
