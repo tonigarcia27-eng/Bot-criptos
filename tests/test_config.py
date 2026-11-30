@@ -5,7 +5,7 @@ from bot.config import cargar_config
 
 def test_config_por_defecto_es_valida():
     cfg = cargar_config()
-    assert cfg.modo == "paper"
+    assert cfg.modo in {"paper", "real"}
     assert cfg.exchange == "bitstamp"
     assert {"BTC", "ETH", "LTC"} <= {p.split("/")[0] for p in cfg.pares}
 

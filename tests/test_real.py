@@ -173,8 +173,8 @@ def test_no_manda_a_mercado_restos_por_debajo_del_minimo():
 class BitstampFalso(KrakenFalso):
     id = "bitstamp"
 
-    def request(self, ruta, *_a):
-        assert ruta == "btc_withdrawal/"
+    def privatePostBtcWithdrawal(self, params):
+        assert params == {}   # sin cantidad ni dirección: nunca puede retirar nada
         if self.retirar is None:
             raise ccxt.NetworkError("sin conexión")
         if not self.retirar:
@@ -218,3 +218,22 @@ def test_bitstamp_rechaza_ordenes_bajo_el_minimo_en_euros():
     ex.market = lambda par: {"limits": {"amount": {"min": 0.0}, "cost": {"min": 10.0}}}
     hechas = enviar(ex, [{"par": "BTC/EUR", "lado": "compra", "importe_eur": 8.0, "cantidad": 0.08}], real=True)
     assert not ex.ordenes and "10 EUR" in hechas[0]["resultado"]
+
+
+def test_sin_apalancamiento_rechaza_mercados_de_derivados():
+    ex = BitstampFalso()
+    ex.market = lambda par: {"type": "swap", "contract": True, "limits": {"amount": {"min": 0.0}}}
+    with pytest.raises(RuntimeError, match="apalancamiento"):
+        _real(ex)
+    assert not ex.ordenes
+
+
+def test_sin_apalancamiento_rechaza_parametros_de_margen():
+    from bot.real import _orden
+
+    with pytest.raises(RuntimeError, match="apalancamiento"):
+        _orden(BitstampFalso(), "BTC/EUR", "limit", "buy", 0.01, 99.0, {"leverage": 2})
+
+
+def test_comprobar_dice_que_es_solo_contado():
+    assert "sin apalancamiento" in comprobar(Config(), BitstampFalso())
