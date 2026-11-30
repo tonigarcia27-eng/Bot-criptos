@@ -15,7 +15,8 @@ def crear_exchange(nombre: str = "bitstamp", con_claves: bool = False) -> ccxt.E
     comprobar la cuenta y en modo real.
     """
     clase = getattr(ccxt, nombre)
-    opciones: dict = {"enableRateLimit": True}
+    # Solo mercado al contado (spot): nada de margen, futuros ni apalancamiento.
+    opciones: dict = {"enableRateLimit": True, "options": {"defaultType": "spot"}}
     if con_claves:
         prefijo = nombre.upper()
         # strip(): al copiar y pegar la clave suele colarse un salto de línea o un espacio

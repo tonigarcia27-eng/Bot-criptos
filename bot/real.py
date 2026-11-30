@@ -42,6 +42,30 @@ def nombre(exchange) -> str:
     return _id(exchange).capitalize()
 
 
+PARAMETROS_PROHIBIDOS = {"leverage", "margin", "marginMode", "reduceOnly", "positionSide", "trading_agreement"}
+
+
+def solo_contado(exchange, par: str) -> None:
+    """Sin apalancamiento: el bot solo compra y vende al contado (spot) con su propio dinero.
+
+    Para si el mercado es de derivados (futuros, perpetuos, opciones). Nunca pide préstamos
+    ni abre posiciones cortas: solo vende monedas que ya tiene.
+    """
+    mercado = exchange.market(par)
+    tipo = mercado.get("type")
+    if (tipo not in (None, "spot") or mercado.get("spot") is False
+            or any(mercado.get(k) for k in ("contract", "swap", "future", "option"))):
+        raise RuntimeError(f"{par} no es un mercado al contado ({tipo}): el bot no opera con apalancamiento")
+
+
+def _orden(exchange, par, tipo, lado, cantidad, precio, params: dict):
+    """Única puerta para crear órdenes: comprueba que es al contado y sin apalancamiento."""
+    if PARAMETROS_PROHIBIDOS & set(params):
+        raise RuntimeError(f"parámetros de apalancamiento no permitidos: {PARAMETROS_PROHIBIDOS & set(params)}")
+    solo_contado(exchange, par)
+    return exchange.create_order(par, tipo, lado, cantidad, precio, params)
+
+
 def _solo_maker(exchange) -> dict:
     """Parámetro que hace que una orden límite solo pueda quedarse en el libro (maker).
 
@@ -91,7 +115,7 @@ def comprobar(cfg: Config, exchange) -> str:
     retirar = puede_retirar(exchange)
     l = [f"Conexión con {nombre(exchange)} correcta.", "", "Saldos en la cuenta:", f"  EUR: {efectivo:,.2f}"]
     l += [f"  {par.split('/')[0]}: {u:.8f}" for par, u in unidades.items() if u > 0]
-    l.append("")
+    l += ["Solo contado (spot): el bot compra y vende con su propio dinero, sin apalancamiento,", ""]
     try:
         comision = exchange.fetch_trading_fee(cfg.pares[0])
         l += [f"Tu comisión en {cfg.pares[0]}: orden límite {float(comision['maker']):.2%}, "
@@ -155,7 +179,7 @@ def _limite_con_plan_b(exchange, par: str, lado: str, cantidad: float, minimo: f
             break
         precio = float(exchange.price_to_precision(par, _precio_libro(exchange, par, lado)))
         try:
-            orden = exchange.create_order(par, "limit", lado, q, precio, _solo_maker(exchange))
+            orden = _orden(exchange, par, "limit", lado, q, precio, _solo_maker(exchange))
         except (ccxt.InsufficientFunds, ccxt.AuthenticationError, ccxt.PermissionDenied,
                 ccxt.AccountSuspended):
             raise
@@ -175,7 +199,7 @@ def _limite_con_plan_b(exchange, par: str, lado: str, cantidad: float, minimo: f
     texto = f"límite {limite:.8f}"
     q = float(exchange.amount_to_precision(par, max(pendiente, 0.0)))
     if q > 0 and q >= minimo:
-        orden = exchange.create_order(par, "market", lado, q, None, {})
+        orden = _orden(exchange, par, "market", lado, q, None, {})
         texto += f", resto a mercado {q:.8f} ({orden.get('id')})"
     return texto
 
@@ -230,7 +254,7 @@ def enviar(exchange, ops: list[dict], real: bool, dormir=time.sleep,
                 elif _id(exchange) == "kraken":
                     precio = float(exchange.price_to_precision(
                         op["par"], _precio_libro(exchange, op["par"], lado)))
-                    exchange.create_order(op["par"], "limit", lado, cantidad, precio,
+                    _orden(exchange, op["par"], "limit", lado, cantidad, precio,
                                           {"postOnly": True, "validate": True})
                     fila["resultado"] = "orden límite validada por Kraken (no ejecutada)"
                 else:

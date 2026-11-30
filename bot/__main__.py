@@ -129,10 +129,24 @@ def cmd_seleccion(cfg, args) -> None:
     print(texto)
 
 
+def _sin_acceso(cfg, e) -> SystemExit:
+    ex = cfg.exchange.capitalize()
+    return SystemExit(
+        f"{ex} no acepta la clave ({e}).\n"
+        f"Revisa: 1) que activaste la clave con el enlace del email de {ex}; 2) que en GitHub los secrets "
+        f"{cfg.exchange.upper()}_API_KEY y {cfg.exchange.upper()}_API_SECRET tienen la clave y el secreto "
+        f"correctos (no al revés); 3) que la clave no tiene restricción de IP.")
+
+
 def cmd_comprobar(cfg, _args) -> None:
+    import ccxt
+
     from .real import comprobar
 
-    print(comprobar(cfg, crear_exchange(cfg.exchange, con_claves=True)))
+    try:
+        print(comprobar(cfg, crear_exchange(cfg.exchange, con_claves=True)))
+    except ccxt.AuthenticationError as e:
+        raise _sin_acceso(cfg, e)
 
 
 def cmd_real(cfg, args) -> None:
@@ -142,8 +156,13 @@ def cmd_real(cfg, args) -> None:
     from .optimizar import cargar_parametros
     from .real import CARPETA, ejecutar
 
+    import ccxt
+
     ex = crear_exchange(cfg.exchange, con_claves=True)
-    print(ejecutar(cfg, cargar_parametros(), ex, dict(os.environ), Path(args.carpeta or CARPETA)))
+    try:
+        print(ejecutar(cfg, cargar_parametros(), ex, dict(os.environ), Path(args.carpeta or CARPETA)))
+    except ccxt.AuthenticationError as e:
+        raise _sin_acceso(cfg, e)
 
 
 def main(argv: list[str] | None = None) -> None:
