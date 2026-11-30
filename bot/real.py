@@ -91,7 +91,7 @@ def puede_retirar(exchange) -> bool | None:
     """
     try:
         if _id(exchange) == "bitstamp":
-            exchange.request("btc_withdrawal/", "private", "POST", {})
+            exchange.privatePostBtcWithdrawal({})
         else:
             exchange.privatePostWithdrawMethods({})
         return True

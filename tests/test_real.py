@@ -173,8 +173,8 @@ def test_no_manda_a_mercado_restos_por_debajo_del_minimo():
 class BitstampFalso(KrakenFalso):
     id = "bitstamp"
 
-    def request(self, ruta, *_a):
-        assert ruta == "btc_withdrawal/"
+    def privatePostBtcWithdrawal(self, params):
+        assert params == {}   # sin cantidad ni dirección: nunca puede retirar nada
         if self.retirar is None:
             raise ccxt.NetworkError("sin conexión")
         if not self.retirar:
