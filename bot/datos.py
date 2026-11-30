@@ -22,7 +22,9 @@ def descargar_ohlcv(exchange, par: str, timeframe: str, desde_ms: int,
     while cursor < hasta_ms:
         velas = exchange.fetch_ohlcv(par, timeframe, since=cursor, limit=lote)
         if not velas:
-            break
+            # Moneda que aún no cotizaba en esa fecha: se salta el tramo vacío
+            cursor += lote * paso_ms
+            continue
         filas.extend(velas)
         siguiente = velas[-1][0] + paso_ms
         if siguiente <= cursor:

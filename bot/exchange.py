@@ -6,12 +6,13 @@ import os
 import ccxt
 
 
-def crear_exchange(nombre: str = "kraken", con_claves: bool = False) -> ccxt.Exchange:
+def crear_exchange(nombre: str = "bitstamp", con_claves: bool = False) -> ccxt.Exchange:
     """Crea el cliente del exchange.
 
     Sin claves solo se pueden leer datos públicos (precios, velas), que es todo lo
     que necesita el modo paper. Las claves se leen de variables de entorno
-    (KRAKEN_API_KEY / KRAKEN_API_SECRET) y solo se usan en modo real.
+    (BITSTAMP_API_KEY / BITSTAMP_API_SECRET, o KRAKEN_...) y solo se usan para
+    comprobar la cuenta y en modo real.
     """
     clase = getattr(ccxt, nombre)
     opciones: dict = {"enableRateLimit": True}

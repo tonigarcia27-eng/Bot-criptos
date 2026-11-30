@@ -168,3 +168,53 @@ def test_no_manda_a_mercado_restos_por_debajo_del_minimo():
     ex = KrakenFalso(llenado=[0.999])
     _real(ex, cantidad=0.01)
     assert [o[1] for o in ex.ordenes] == ["limit"]
+
+
+class BitstampFalso(KrakenFalso):
+    id = "bitstamp"
+
+    def request(self, ruta, *_a):
+        assert ruta == "btc_withdrawal/"
+        if self.retirar is None:
+            raise ccxt.NetworkError("sin conexión")
+        if not self.retirar:
+            raise ccxt.PermissionDenied("No permission found")
+        raise ccxt.ExchangeError('bitstamp {"amount": ["This field is required."]}')
+
+    def fetch_order(self, oid, _par):
+        o = dict(self._abiertas[oid])
+        cantidad = next(q for (_p, _t, _l, q, _x), i in zip(self.ordenes, range(1, 99)) if f"TX{i}" == oid)
+        # Bitstamp no da "filled": da lo que falta por ejecutar
+        return {"status": o["status"], "filled": None, "info": {"amount_remaining": str(cantidad - o["filled"])}}
+
+
+def test_bitstamp_detecta_permiso_de_retirada():
+    assert puede_retirar(BitstampFalso(retirar=True)) is True
+    assert puede_retirar(BitstampFalso(retirar=False)) is False
+    assert puede_retirar(BitstampFalso(retirar=None)) is None
+    assert "PELIGRO" in comprobar(Config(), BitstampFalso(retirar=True))
+    assert "Bitstamp" in comprobar(Config(), BitstampFalso())
+
+
+def test_bitstamp_usa_ordenes_solo_maker_y_lee_lo_que_falta():
+    ex = BitstampFalso(llenado=[0.5, 0.0, 0.0])
+    hechas = _real(ex)
+    assert [o[1] for o in ex.ordenes] == ["limit", "limit", "limit", "market"]
+    assert ex.ordenes[0][4] == {"moc_order": True}
+    assert ex.ordenes[-1][3] == pytest.approx(0.005)
+    assert "resto a mercado" in hechas[0]["resultado"]
+
+
+def test_en_ensayo_a_bitstamp_no_se_le_manda_nada():
+    ops, _ = _ordenes(Config(), 200.0, {"BTC/EUR": 0.0, "ETH/EUR": 0.0, "LTC/EUR": 0.0})
+    ex = BitstampFalso()
+    hechas = enviar(ex, ops, real=False)
+    assert not ex.ordenes and hechas
+    assert all("no enviada" in h["resultado"] or "omitida" in h["resultado"] for h in hechas)
+
+
+def test_bitstamp_rechaza_ordenes_bajo_el_minimo_en_euros():
+    ex = BitstampFalso()
+    ex.market = lambda par: {"limits": {"amount": {"min": 0.0}, "cost": {"min": 10.0}}}
+    hechas = enviar(ex, [{"par": "BTC/EUR", "lado": "compra", "importe_eur": 8.0, "cantidad": 0.08}], real=True)
+    assert not ex.ordenes and "10 EUR" in hechas[0]["resultado"]

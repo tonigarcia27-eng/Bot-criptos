@@ -1,1 +1,1 @@
-"""Bot de trading para BTC, ETH y LTC."""
+"""Bot de trading de criptomonedas contra EUR (Bitstamp o Kraken)."""

@@ -1,0 +1,75 @@
+name: Dinero real
+# Opera con DINERO REAL en el exchange de config.yaml, una vez al día a las 00:30 UTC.
+#
+# Solo hace algo si se cumplen LAS DOS condiciones:
+#   1. `modo: real` en config.yaml.
+#   2. La variable del repositorio BOT_DINERO_REAL vale "si"
+#      (Settings → Secrets and variables → Actions → pestaña Variables).
+# Para pararlo en cualquier momento: borra la variable BOT_DINERO_REAL o ponle "no".
+# El estado se guarda en la rama `real` (estado.json, operaciones.csv, ULTIMO.md).
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dinero-real
+  cancel-in-progress: false
+jobs:
+  real:
+    if: vars.BOT_DINERO_REAL == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    env:
+      BOT_DINERO_REAL: ${{ vars.BOT_DINERO_REAL }}
+      BITSTAMP_API_KEY: ${{ secrets.BITSTAMP_API_KEY }}
+      BITSTAMP_API_SECRET: ${{ secrets.BITSTAMP_API_SECRET }}
+      KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
+      KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Comprobar que config.yaml está en modo real
+        run: |
+          MODO=$(python -c "from bot.config import cargar_config; print(cargar_config().modo)")
+          if [ "$MODO" != "real" ]; then
+            echo "::warning::BOT_DINERO_REAL=si pero config.yaml está en modo $MODO: no se opera."
+            exit 0
+          fi
+          echo "MODO_REAL=1" >> "$GITHUB_ENV"
+      - name: Recuperar el estado de la rama real
+        if: env.MODO_REAL == '1'
+        run: |
+          if git fetch --depth=1 origin real; then
+            mkdir -p real
+            git --work-tree=real checkout origin/real -- .
+            git reset -q
+          fi
+      - name: Operar
+        if: env.MODO_REAL == '1'
+        run: |
+          python -m bot real | tee /tmp/ultimo.md
+          cat /tmp/ultimo.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p real && cp /tmp/ultimo.md real/ULTIMO.md
+      - name: Guardar en la rama real
+        if: always() && env.MODO_REAL == '1'
+        run: |
+          [ -d real ] || exit 0
+          cp -r real /tmp/real-estado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan real-tmp
+          git rm -rq --cached .
+          git clean -fdxq -e .git
+          cp -r /tmp/real-estado/. .
+          git add -A
+          git commit -qm "Dinero real $(date -u +%F)" || exit 0
+          git push -f origin HEAD:real

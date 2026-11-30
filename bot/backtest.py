@@ -1,7 +1,7 @@
 """Simulador de cartera para probar la estrategia con datos históricos.
 
-Simula las tres monedas con un único capital, comisiones (órdenes límite) y
-deslizamiento de Kraken, rebalanceo periódico, el límite de pérdida mensual y el
+Simula las monedas candidatas con un único capital, comisiones (órdenes límite) y
+deslizamiento del exchange, rebalanceo periódico, el límite de pérdida mensual y el
 freno automático de config.yaml.
 La decisión se toma con el cierre diario y se ejecuta a ese precio.
 """
@@ -15,13 +15,22 @@ import pandas as pd
 from .config import Riesgo
 from .estrategia import Parametros, mercado_permite_reanudar, pesos_objetivo
 
-# Comisiones de Kraken Pro en el nivel inicial (menos de 10.000 $ al mes), nov-2026.
+# Comisiones en el nivel inicial de cada exchange (menos de 10.000 $ al mes), nov-2026:
+# (orden límite / maker, orden a mercado / taker).
 # El bot opera con órdenes límite (maker); si no se llenan a tiempo, el resto va a mercado (taker).
-COMISION = 0.0040          # orden límite (maker): 0,40%
-COMISION_MERCADO = 0.0080  # orden a mercado (taker): 0,80%, solo como plan B
+COMISIONES = {
+    "bitstamp": (0.0030, 0.0040),   # Bitstamp: 0,30% maker, 0,40% taker
+    "kraken": (0.0040, 0.0080),     # Kraken Pro: 0,40% maker, 0,80% taker
+}
+COMISION, COMISION_MERCADO = COMISIONES["bitstamp"]
 DESLIZAMIENTO = 0.0005     # 0,05% de margen por precio peor o restos que acaban a mercado
 ORDEN_MINIMA = 10.0     # EUR; ajustes menores no se ejecutan
 UMBRAL_AJUSTE = 0.02    # no se reajusta una moneda si la diferencia es < 2% del capital
+
+
+def comision_de(exchange: str) -> float:
+    """Comisión de una orden límite (maker) en el exchange."""
+    return COMISIONES.get(exchange, COMISIONES["kraken"])[0]
 
 
 @dataclass
@@ -87,7 +96,8 @@ def ejecutar(cierres: pd.DataFrame, p: Parametros, riesgo: Riesgo, capital_inici
     if hasta is not None:
         fechas = fechas[fechas < a_utc(hasta)]
     pares = list(cierres.columns)
-    precios = cierres.loc[fechas].to_numpy()
+    # Monedas que aún no cotizaban: precio 0 y peso 0 (no se pueden comprar).
+    precios = cierres.ffill().loc[fechas].fillna(0.0).to_numpy()
     objetivo = pesos.loc[fechas].to_numpy()
     puede_reanudar = reanudar.reindex(fechas).fillna(False).to_numpy()
     coste = comision + deslizamiento
@@ -165,10 +175,13 @@ def rentabilidad_mensual(curva: pd.Series, capital_inicial: float) -> pd.Series:
 
 
 def comprar_y_mantener(cierres: pd.DataFrame, desde=None, hasta=None) -> pd.Series:
-    """Curva de repartir el capital a partes iguales al inicio y no tocarlo (referencia)."""
+    """Curva de repartir el capital a partes iguales al inicio y no tocarlo (referencia).
+
+    Solo entran las monedas que ya cotizaban el primer día."""
     c = cierres
     if desde is not None:
         c = c[c.index >= a_utc(desde)]
     if hasta is not None:
         c = c[c.index < a_utc(hasta)]
+    c = c.loc[:, c.iloc[0].notna()].ffill()
     return (c / c.iloc[0]).mean(axis=1)
