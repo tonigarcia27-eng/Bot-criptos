@@ -14,7 +14,9 @@ orden a mercado; en Kraken 0,40% en vez de 0,80%); si no se llenan en unos
 minutos, el resto se ejecuta a mercado.
 
 Además, el bot se niega a operar si la clave de API tiene permiso de retirada
-de fondos, y nunca gestiona más de `real.capital_maximo` euros.
+de fondos. Empieza con como mucho `real.capital_maximo` euros y después solo usa los
+euros que son suyos (lo que tenía más lo que ha ganado o menos lo que ha perdido):
+nunca toca otros euros que haya en la cuenta.
 """
 from __future__ import annotations
 
@@ -145,21 +147,39 @@ def _cargar(carpeta: Path) -> Estado | None:
     return Estado(**json.loads(ruta.read_text(encoding="utf-8"))) if ruta.exists() else None
 
 
+def euros_del_bot(efectivo: float, valor_cripto: float, cfg: Config, guardados: float | None) -> float:
+    """Euros de la cuenta que son del bot.
+
+    El primer día, como mucho `real.capital_maximo` en total. Después, los euros que el
+    bot tenía al terminar su última ejecución (`guardados`), ni uno más: si pierde, no
+    rellena la pérdida con otros euros de la cuenta (el límite mensual y el freno no la
+    verían), y si gana, sus ganancias siguen siendo suyas (recortarlas haría saltar el
+    freno como si fueran una pérdida). Si la cuenta tiene menos euros, manda la cuenta.
+    """
+    tope = cfg.real.capital_maximo - valor_cripto if guardados is None else guardados
+    return max(0.0, min(efectivo, tope))
+
+
 def ordenes_del_dia(estado: Estado, cierres, precios: dict[str, float], hoy: date, p: Parametros,
-                    cfg: Config, efectivo: float, unidades: dict[str, float]) -> list[dict]:
+                    cfg: Config, efectivo: float, unidades: dict[str, float],
+                    guardados: float | None = None) -> list[dict]:
     """Aplica la misma lógica que el paper trading sobre los saldos reales.
 
-    Solo se tienen en cuenta hasta `real.capital_maximo` euros: si la cuenta tiene
+    Solo se tienen en cuenta los euros del bot (ver `euros_del_bot`): si la cuenta tiene
     más, el resto no se toca.
     """
     valor_cripto = sum(u * precios[par] for par, u in unidades.items())
-    estado.efectivo = max(0.0, min(efectivo, cfg.real.capital_maximo - valor_cripto))
+    estado.efectivo = euros_del_bot(efectivo, valor_cripto, cfg, guardados)
     estado.unidades = dict(unidades)
     ops = paso_diario(estado, cierres, precios, hoy, p, cfg)
+    disponible = dict(unidades)
     for op in ops:
         cantidad = op["importe_eur"] / precios[op["par"]]
         if op["lado"] == "venta":
-            cantidad = min(cantidad, unidades[op["par"]])
+            cantidad = min(cantidad, disponible[op["par"]])
+            disponible[op["par"]] -= cantidad
+        else:
+            disponible[op["par"]] += cantidad
         op["cantidad"] = cantidad
     return ops
 
@@ -288,13 +308,29 @@ def ejecutar(cfg: Config, p: Parametros, exchange, entorno: dict[str, str],
     efectivo, unidades = saldos(exchange, cfg.pares)
 
     estado = _cargar(carpeta) if real else None
+    reinicio = estado is not None and estado.capital_maximo != cfg.real.capital_maximo
+    if reinicio:
+        estado = None   # cambió real.capital_maximo: se empieza de nuevo con el capital nuevo
+    guardados = None
     if estado is None:
         estado = Estado.nuevo(cfg, hoy, precios)
+        estado.capital_maximo = cfg.real.capital_maximo
         estado.capital_inicial = min(efectivo + sum(u * precios[par] for par, u in unidades.items()),
                                      cfg.real.capital_maximo)
         estado.maximo_fin_de_mes = estado.maximo_freno = estado.capital_inicial
-    ops = ordenes_del_dia(estado, cierres, precios, hoy, p, cfg, efectivo, unidades)
+    else:
+        guardados = estado.efectivo   # euros del bot al terminar la última ejecución
+    valor_cripto = sum(u * precios[par] for par, u in unidades.items())
+    euros_ajenos = efectivo - euros_del_bot(efectivo, valor_cripto, cfg, guardados)
+    ops = ordenes_del_dia(estado, cierres, precios, hoy, p, cfg, efectivo, unidades, guardados)
     hechas = enviar(exchange, ops, real)
+
+    if real and hechas:
+        # Lo que de verdad ha quedado tras las órdenes (comisiones reales, órdenes que fallaron).
+        # Los euros que no son del bot no cambian al operar, así que el resto es del bot.
+        despues, unidades_despues = saldos(exchange, cfg.pares)
+        estado.efectivo = max(0.0, despues - euros_ajenos)
+        estado.unidades = unidades_despues
 
     if real:  # en ensayo no se guarda nada
         carpeta.mkdir(parents=True, exist_ok=True)
@@ -303,7 +339,9 @@ def ejecutar(cfg: Config, p: Parametros, exchange, entorno: dict[str, str],
 
     l = [f"# {nombre(exchange)}: " + ("DINERO REAL" if real else "ensayo (no se ejecuta ninguna orden)"), "",
          f"Capital que gestiona el bot: {estado.capital(precios):,.2f} EUR "
-         f"(máximo permitido {cfg.real.capital_maximo:,.2f} EUR)", ""]
+         f"(empezó con como mucho {cfg.real.capital_maximo:,.2f} EUR)", ""]
+    if reinicio:
+        l += ["Ha cambiado real.capital_maximo: el bot empieza de nuevo con ese capital.", ""]
     if not hechas:
         l.append("Hoy no toca ninguna orden.")
     else:

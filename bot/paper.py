@@ -54,6 +54,7 @@ class Estado:
     maximo_freno: float = 0.0                 # máximo del capital desde el inicio o la última reactivación
     frenado_desde: str = ""                   # fecha en que saltó el freno ("" si no está frenado)
     exchange: str = "kraken"                  # exchange cuyos precios y comisiones se usan
+    capital_maximo: float = 0.0               # modo real: real.capital_maximo con el que empezó
 
     @classmethod
     def nuevo(cls, cfg: Config, hoy: date, precios: dict[str, float]) -> "Estado":

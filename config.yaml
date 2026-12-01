@@ -30,4 +30,5 @@ riesgo:
     reactivar: amplia          # ...y vuelve sola cuando al menos 2 de las 3 monedas estén en tendencia alcista
 
 real:
-  capital_maximo: 55     # EUR: en modo real el bot nunca gestiona más que esto, aunque la cuenta tenga más
+  capital_maximo: 55     # EUR: capital con el que empieza el bot real. Después solo usa sus propios euros
+                         # (nunca otros de la cuenta). Si lo cambias, el bot empieza de nuevo con el capital nuevo

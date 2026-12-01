@@ -40,7 +40,7 @@ class Riesgo:
 
 @dataclass
 class Real:
-    capital_maximo: float = 200.0   # EUR: el bot nunca gestiona más que esto en la cuenta real
+    capital_maximo: float = 200.0   # EUR: capital con el que empieza el bot real; luego solo usa sus propios euros
 
 
 @dataclass

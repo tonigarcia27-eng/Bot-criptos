@@ -36,3 +36,29 @@ def test_ventana_de_fechas():
     r = ejecutar(c, P, Riesgo(), desde="2020-06-01", hasta="2020-09-01")
     assert r.curva.index[0] >= pd.Timestamp("2020-06-01", tz="UTC")
     assert r.curva.index[-1] < pd.Timestamp("2020-09-01", tz="UTC")
+
+
+def test_no_deja_restos_que_no_se_puedan_vender():
+    import numpy as np
+    from bot.backtest import rebalancear
+
+    precio = np.array([1.0])
+    # tiene 25 €, quiere quedarse con 8 €: vender 17 dejaría 8 (< 10 €), así que vende todo
+    u, ef, ops = rebalancear(np.array([25.0]), 75.0, precio, np.array([0.08]), 0.0)
+    assert u[0] == 0 and ops == [(0, "venta", 25.0)]
+
+
+def test_rescata_posiciones_de_menos_de_10_euros():
+    import numpy as np
+    from bot.backtest import rebalancear
+
+    precio = np.array([1.0])
+    # 6 € que hay que vender: compra 10 € y vende 16 € juntos
+    u, ef, ops = rebalancear(np.array([6.0]), 50.0, precio, np.array([0.0]), 0.0)
+    assert u[0] == 0 and ops == [(0, "compra", 10.0), (0, "venta", 16.0)] and ef == 56.0
+    # sin euros para el rescate, espera
+    u, ef, ops = rebalancear(np.array([6.0]), 5.0, precio, np.array([0.0]), 0.0)
+    assert u[0] == 6.0 and ops == []
+    # restos de menos de 1 € se ignoran
+    u, ef, ops = rebalancear(np.array([0.5]), 50.0, precio, np.array([0.0]), 0.0)
+    assert u[0] == 0.5 and ops == []

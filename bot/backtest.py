@@ -26,6 +26,7 @@ COMISION, COMISION_MERCADO = COMISIONES["bitstamp"]
 DESLIZAMIENTO = 0.0005     # 0,05% de margen por precio peor o restos que acaban a mercado
 ORDEN_MINIMA = 10.0     # EUR; ajustes menores no se ejecutan
 UMBRAL_AJUSTE = 0.02    # no se reajusta una moneda si la diferencia es < 2% del capital
+POLVO = 1.0             # EUR; restos menores no se intentan vender (no compensa la comisión)
 
 
 def comision_de(exchange: str) -> float:
@@ -60,11 +61,22 @@ def rebalancear(unidades: np.ndarray, efectivo: float, precio: np.ndarray, desea
     hechas: list[tuple[int, str, float]] = []
     for j in sorted(range(len(precio)), key=lambda j: diferencia[j]):
         d = diferencia[j]
-        cerrar_todo = deseado[j] == 0 and actual[j] > 0
+        cerrar_todo = deseado[j] == 0 and actual[j] >= POLVO
         if not cerrar_todo and (abs(d) < ORDEN_MINIMA or abs(d) < UMBRAL_AJUSTE * capital):
             continue
         if d < 0:
             vender = unidades[j] if cerrar_todo else min(-d / precio[j], unidades[j])
+            if (unidades[j] - vender) * precio[j] < ORDEN_MINIMA:
+                vender = unidades[j]  # lo que quedaría no se podría vender después: fuera todo
+            if vender * precio[j] < ORDEN_MINIMA:
+                # El exchange no acepta ventas de menos de 10 €. Para no dejar la posición atrapada,
+                # se compra el mínimo y se vende todo junto (cuesta dos comisiones pequeñas).
+                if efectivo < ORDEN_MINIMA * (1 + coste):
+                    continue
+                unidades[j] += ORDEN_MINIMA / precio[j]
+                efectivo -= ORDEN_MINIMA * (1 + coste)
+                hechas.append((j, "compra", ORDEN_MINIMA))
+                vender = unidades[j]
             efectivo += vender * precio[j] * (1 - coste)
             unidades[j] -= vender
             hechas.append((j, "venta", vender * precio[j]))
