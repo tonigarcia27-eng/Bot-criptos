@@ -1,0 +1,12 @@
+BTC/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+ETH/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+LTC/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+XRP/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+SOL/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+ADA/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+LINK/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+DOT/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+AVAX/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+DOGE/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+BCH/EUR mínimo EUR: 10.0 · mínimo cantidad: None
+XLM/EUR mínimo EUR: 10.0 · mínimo cantidad: None
