@@ -2,13 +2,22 @@
 modo: real               # paper (simulado) o real. Para dinero real hace falta ADEMÁS BOT_DINERO_REAL=si
 exchange: bitstamp       # exchange donde opera el bot (bitstamp o kraken)
 fuente_historica: bitstamp  # histórico largo para el backtesting
-# Monedas: solo BTC, ETH y LTC (como mucho 3 a la vez). La selección entre 12 monedas se
-# descartó en la auditoría de dic-2026: sus resultados dependían de un ajuste fino y en todo
-# el histórico caía más (-50% frente a -38%).
+# Monedas candidatas. Cada semana el bot elige entre ellas las que mejor suben en
+# relación con su riesgo (como mucho `max_monedas` de estrategia.json: 5, y al menos 15 €
+# por moneda por el mínimo de 10 € de Bitstamp: con 55 €, como mucho 3). Solo monedas grandes y con años de historia; nada de monedas estables.
 pares:
   - BTC/EUR
   - ETH/EUR
   - LTC/EUR
+  - XRP/EUR
+  - SOL/EUR
+  - ADA/EUR
+  - LINK/EUR
+  - DOT/EUR
+  - AVAX/EUR
+  - DOGE/EUR
+  - BCH/EUR
+  - XLM/EUR
 timeframe: 4h             # velas que se descargan; la estrategia trabaja con el cierre diario
 capital_inicial: 55      # EUR (simulados en modo paper). Si se cambia, la simulación vuelve a empezar
 

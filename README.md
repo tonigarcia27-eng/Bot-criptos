@@ -1,7 +1,8 @@
 # Bot-criptos
 
-Bot de trading de criptomonedas contra EUR en **Bitstamp**, solo con **BTC, ETH y LTC**.
-Cada semana decide en cuáles de las tres estar, o si quedarse en euros.
+Bot de trading de criptomonedas contra EUR en **Bitstamp**. Cada semana **elige él mismo**
+en qué monedas estar, entre 12 monedas grandes (BTC, ETH, LTC, XRP, SOL, ADA, LINK, DOT,
+AVAX, DOGE, BCH y XLM), buscando la mejor subida con un riesgo moderado.
 Funciona en **paper trading** (simulado con precios reales) y solo opera con dinero real
 cuando lo enciendes tú con dos llaves (ver [`docs/claves-bitstamp.md`](docs/claves-bitstamp.md)).
 
@@ -10,19 +11,19 @@ cuando lo enciendes tú con dos llaves (ver [`docs/claves-bitstamp.md`](docs/cla
 
 ## Estrategia
 
-**Rotación por momentum** (detalles en [`bot/estrategia.py`](bot/estrategia.py)):
+**Rotación por momentum con selección de monedas** (detalles en [`bot/estrategia.py`](bot/estrategia.py)):
 
-- Una vez por semana, con el cierre diario, mira BTC, ETH y LTC ([`config.yaml`](config.yaml)).
-- Solo compra las que están en tendencia alcista: por encima de su media de 50 días **y** con subida en los últimos 60 días.
-- Como mucho un tercio del capital en cada una. Si hay menos en tendencia, el resto queda en euros.
+- Una vez por semana, con el cierre diario, mira las 12 monedas candidatas de [`config.yaml`](config.yaml).
+- Solo considera las que están en tendencia alcista: por encima de su media de 50 días **y** con subida en los últimos 60 días.
+- De esas, se queda con las **5 que más suben en relación con su riesgo** (subida dividida por volatilidad), repartiendo el capital a partes iguales entre los huecos (como mucho 1/5 en cada una). Como Bitstamp no acepta órdenes de menos de 10 €, reserva al menos 15 € por moneda: **con 55 € tiene como mucho 3, con un tercio en cada una**. Si hay menos en tendencia, el resto queda en euros.
 - Si una moneda está muy volátil, compra menos de ella (volatilidad objetivo del 50% anual).
 - Si en un mes el capital cae un 6%, vende todo y espera al mes siguiente.
-- **Freno automático**: si el capital cae un 20% desde su máximo (con 55 €, por debajo de 44 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos 2 de las 3 monedas están en tendencia alcista.
+- **Freno automático**: si el capital cae un 20% desde su máximo (con 55 €, por debajo de 44 €), vende todo y se queda en euros. Pasados al menos 30 días, vuelve solo cuando al menos la mitad de las monedas candidatas están en tendencia alcista.
 
-Backtest con 55 €, comisiones y mínimo de 10 € de Bitstamp: 2019 a nov-2026 **+24,6% al año con una caída
-máxima del -35%**; dic-2022 a nov-2026 **+17,5% al año con -34%** (guardar BTC: +35,8% con -52%).
-Se probó elegir entre 12 monedas y se descartó: sus resultados dependían de un ajuste fino y en todo
-el histórico caía más (-50% frente a -38%). Ver [`docs/informe-seleccion.md`](docs/informe-seleccion.md).
+Resultado en la prueba limpia (diciembre 2022 a noviembre 2026, comisiones y mínimo de 10 € de Bitstamp incluidos):
+con **50 €** (mismas 3 monedas que con 55 €), **+34,8% anual con una caída máxima del -32%**, frente a +18,2% y -23% usando solo BTC, ETH y LTC.
+Pero en el histórico completo desde 2018 gana menos (+17,9% frente a +21,0%) y cae más (-50% frente a -38%).
+Estudio completo y **avisos importantes** en [`docs/informe-seleccion.md`](docs/informe-seleccion.md).
 
 Lo que **no** hace: ganar todos los meses. Gana en pocas rachas fuertes (un tercio de los meses
 en positivo) y en los mercados bajistas se queda en euros.
@@ -32,7 +33,7 @@ en positivo) y en los mercados bajistas se queda en euros.
 1. ✅ Base del bot: configuración, conexión a Kraken y descarga de datos.
 2. ✅ Estrategia y backtesting con 8 años de datos y validación fuera de muestra.
 3. ✅ **Paper trading** diario con precios reales de Kraken, registro de operaciones y resumen mensual.
-4. ✅ Bitstamp (la selección entre 12 monedas se probó y se descartó).
+4. ✅ Bitstamp y selección automática de monedas.
 5. **Dinero real** con poco capital (preparado, apagado hasta que lo enciendas).
 
 ## Uso
