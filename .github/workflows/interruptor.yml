@@ -1,0 +1,25 @@
+name: Ver interruptor del dinero real
+# Enseña cómo ve GitHub la variable BOT_DINERO_REAL (no es secreta) y si el
+# workflow "Dinero real" se ejecutaría. No opera ni usa claves.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/interruptor.yml"
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Variable BOT_DINERO_REAL
+        env:
+          VALOR: ${{ vars.BOT_DINERO_REAL }}
+          SECRETO_CON_ESE_NOMBRE: ${{ secrets.BOT_DINERO_REAL != '' }}
+          SE_EJECUTARIA: ${{ vars.BOT_DINERO_REAL == 'si' }}
+        run: |
+          {
+            echo "Valor de la variable: [${VALOR}] (${#VALOR} caracteres)"
+            echo "¿Hay un SECRET llamado BOT_DINERO_REAL? ${SECRETO_CON_ESE_NOMBRE}"
+            echo "¿Se ejecutaría Dinero real? ${SE_EJECUTARIA}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
