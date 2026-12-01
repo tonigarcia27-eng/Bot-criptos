@@ -237,3 +237,30 @@ def test_sin_apalancamiento_rechaza_parametros_de_margen():
 
 def test_comprobar_dice_que_es_solo_contado():
     assert "sin apalancamiento" in comprobar(Config(), BitstampFalso())
+
+
+def test_no_rellena_sus_perdidas_con_otros_euros_de_la_cuenta():
+    from bot.real import euros_del_bot
+
+    cfg = Config(real=Real(capital_maximo=55))
+    assert euros_del_bot(500.0, 20.0, cfg, None) == 35.0     # primer día: tope de capital_maximo
+    assert euros_del_bot(500.0, 0.0, cfg, 40.0) == 40.0      # perdió: no se rellena hasta 55
+    assert euros_del_bot(500.0, 0.0, cfg, 80.0) == 80.0      # ganó: sus ganancias siguen siendo suyas
+    assert euros_del_bot(30.0, 0.0, cfg, 40.0) == 30.0       # la cuenta tiene menos: manda la cuenta
+
+
+def test_la_venta_de_rescate_incluye_lo_recien_comprado():
+    from bot.real import ordenes_del_dia
+    from unittest.mock import patch
+
+    cfg = Config()
+    c = cierres()
+    f = c.index[550]
+    hoy = (f + timedelta(days=1)).date()
+    precios = {"BTC/EUR": 100.0, "ETH/EUR": 10.0, "LTC/EUR": 1.0}
+    ops_sim = [{"par": "LTC/EUR", "lado": "compra", "importe_eur": 10.0},
+               {"par": "LTC/EUR", "lado": "venta", "importe_eur": 16.0}]
+    with patch("bot.real.paso_diario", return_value=[dict(o) for o in ops_sim]):
+        ops = ordenes_del_dia(Estado.nuevo(cfg, hoy, precios), c.loc[:f], precios, hoy, P, cfg, 50.0,
+                              {"BTC/EUR": 0.0, "ETH/EUR": 0.0, "LTC/EUR": 6.0})
+    assert ops[0]["cantidad"] == 10.0 and ops[1]["cantidad"] == 16.0

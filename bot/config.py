@@ -21,7 +21,8 @@ class Freno:
     """Freno automático: si el capital cae `caida_maxima` desde su máximo, el bot vende todo,
     espera al menos `pausa_dias` y vuelve a operar solo cuando se cumple la condición `reactivar`:
       - tiempo: basta con que pase la pausa.
-      - amplia: al menos 2 de las 3 monedas están en tendencia alcista.
+      - amplia: al menos la mitad de las monedas candidatas están en tendencia alcista
+        (2 de 3 con BTC, ETH y LTC; 6 de 12 con la lista actual).
       - btc: BTC está por encima de su media de 100 días.
       - curva: la estrategia, simulada sin dinero durante la pausa, vuelve a ir bien
         (su curva está por encima de su media de 30 días).
@@ -40,7 +41,7 @@ class Riesgo:
 
 @dataclass
 class Real:
-    capital_maximo: float = 200.0   # EUR: el bot nunca gestiona más que esto en la cuenta real
+    capital_maximo: float = 200.0   # EUR: capital con el que empieza el bot real; luego solo usa sus propios euros
 
 
 @dataclass

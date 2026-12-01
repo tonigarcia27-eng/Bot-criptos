@@ -76,8 +76,13 @@ Al cambiar de exchange, de monedas o de capital, la simulación empieza de nuevo
    variable del repositorio `BOT_DINERO_REAL=si`. Entonces **Actions → Dinero real** opera cada día
    a las 00:30 UTC y guarda su estado en la rama `real`. Para pararlo, borra la variable.
 
-Aun así, el bot no opera si la clave puede retirar fondos y nunca gestiona más de
-`real.capital_maximo` euros (55 ahora).
+Aun así, el bot no opera si la clave puede retirar fondos. Empieza con como mucho
+`real.capital_maximo` euros (55 ahora) y después solo usa sus propios euros: si pierde, no
+rellena la pérdida con otros euros de la cuenta, así que el límite mensual y el freno la ven.
+
+**Posiciones pequeñas.** Bitstamp no acepta órdenes de menos de 10 €. Si una venta dejaría un
+resto de menos de 10 €, el bot vende todo. Si una moneda que hay que vender vale menos de 10 €,
+compra 10 € más y vende todo junto, para que nunca quede atrapada. Restos de menos de 1 € se ignoran.
 
 **Órdenes límite.** El bot pone órdenes límite *solo-maker* al mejor precio de su lado del libro,
 que en Bitstamp pagan un **0,30%** en vez del **0,40%** de una orden a mercado (nivel inicial, nov-2026).
