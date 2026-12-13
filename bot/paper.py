@@ -227,7 +227,8 @@ def texto_senales(cierres: pd.DataFrame, p: Parametros, estado: Estado) -> list[
         if pd.isna(r.media) or pd.isna(r.subida):
             l.append(f"| {par} | {r.cierre:,.4g} | — | — | — | sin historia suficiente | | no |")
             continue
-        l.append(f"| {par} | {r.cierre:,.2f} | {r.media:,.2f} | {r.vs_media:+.1%} | {r.subida:+.1%} | "
+        d = 2 if r.cierre >= 10 else 4
+        l.append(f"| {par} | {r.cierre:,.{d}f} | {r.media:,.{d}f} | {r.vs_media:+.1%} | {r.subida:+.1%} | "
                  f"{si_no(r.sobre_media)} | {si_no(r.sube)} | **{si_no(r.en_tendencia)}** |")
     l.append("")
     l.append(f"En tendencia: {int(s['en_tendencia'].sum())} de {len(s)}.")
