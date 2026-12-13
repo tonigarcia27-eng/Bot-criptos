@@ -192,7 +192,51 @@ def _anexar_csv(ruta: Path, filas: list[dict]) -> None:
         w.writerows(filas)
 
 
-def resumen(estado: Estado, precios: dict[str, float], carpeta: Path = CARPETA, cfg: Config | None = None) -> str:
+def senales(cierres: pd.DataFrame, p: Parametros) -> pd.DataFrame:
+    """Para cada moneda, lo cerca que está de la señal de compra con el último cierre diario.
+
+    La estrategia (bot/estrategia.py) solo considera una moneda si su cierre está por encima
+    de su media de `media` días Y ha subido en los últimos `momentum` días.
+    """
+    media = cierres.rolling(p.media).mean().iloc[-1]
+    hace = cierres.shift(p.momentum).iloc[-1]
+    ultimo = cierres.iloc[-1]
+    df = pd.DataFrame({"cierre": ultimo, "media": media, "vs_media": ultimo / media - 1,
+                       "subida": ultimo / hace - 1})
+    df["sobre_media"] = df["vs_media"] > 0
+    df["sube"] = df["subida"] > 0
+    df["en_tendencia"] = df["sobre_media"] & df["sube"]
+    return df
+
+
+def texto_senales(cierres: pd.DataFrame, p: Parametros, estado: Estado) -> list[str]:
+    s = senales(cierres, p)
+    si_no = lambda b: "sí" if b else "no"
+    proximo = (date.fromisoformat(estado.ultimo_rebalanceo) + pd.Timedelta(days=p.rebalanceo_dias)).isoformat() \
+        if estado.ultimo_rebalanceo else "hoy"
+    l = ["", "## Cerca de comprar",
+         "",
+         f"Con el cierre del {cierres.index[-1]:%Y-%m-%d}. Una moneda puede comprarse si cumple las dos condiciones: "
+         f"cierre por encima de su media de {p.media} días y subida en los últimos {p.momentum} días. "
+         f"De las que las cumplen, el bot elige como mucho {p.max_monedas} (las que mejor suben para su riesgo). "
+         f"Próxima revisión semanal: {proximo}.",
+         "",
+         f"| Moneda | Cierre | Media {p.media} d | Distancia a la media | Subida {p.momentum} d | ¿Sobre la media? | ¿Sube? | ¿Puede comprarse? |",
+         "|---|---|---|---|---|---|---|---|"]
+    for par, r in s.iterrows():
+        if pd.isna(r.media) or pd.isna(r.subida):
+            l.append(f"| {par} | {r.cierre:,.4g} | — | — | — | sin historia suficiente | | no |")
+            continue
+        d = 2 if r.cierre >= 10 else 4
+        l.append(f"| {par} | {r.cierre:,.{d}f} | {r.media:,.{d}f} | {r.vs_media:+.1%} | {r.subida:+.1%} | "
+                 f"{si_no(r.sobre_media)} | {si_no(r.sube)} | **{si_no(r.en_tendencia)}** |")
+    l.append("")
+    l.append(f"En tendencia: {int(s['en_tendencia'].sum())} de {len(s)}.")
+    return l
+
+
+def resumen(estado: Estado, precios: dict[str, float], carpeta: Path = CARPETA, cfg: Config | None = None,
+            cierres: pd.DataFrame | None = None, p: Parametros | None = None) -> str:
     capital = estado.capital(precios)
     ref = np.mean([precios[par] / estado.precios_inicio[par] for par in estado.unidades]) * estado.capital_inicial
     retirable = max(0.0, capital - estado.maximo_fin_de_mes)
@@ -223,7 +267,9 @@ def resumen(estado: Estado, precios: dict[str, float], carpeta: Path = CARPETA, 
         l.append(f"| {par} | {u:.6f} | {precios[par]:,.2f} | {v:,.2f} EUR | {v / capital:.1%} |")
     if not en_cartera:
         l.append("| (todo en euros) | | | | |")
-    l += ["", "Monedas candidatas: " + ", ".join(p.split("/")[0] for p in estado.unidades)]
+    l += ["", "Monedas candidatas: " + ", ".join(par.split("/")[0] for par in estado.unidades)]
+    if cierres is not None and p is not None and len(cierres):
+        l += texto_senales(cierres, monedas_posibles(p, capital), estado)
     if estado.historial_mensual:
         l += ["", "## Meses cerrados", "", "| Mes | Capital al cierre | Rentabilidad |", "|---|---|---|"]
         previo = estado.capital_inicial
@@ -279,6 +325,6 @@ def ejecutar(cfg: Config, p: Parametros, exchange, carpeta: Path = CARPETA) -> s
     estado = reiniciar_si_cambia_capital(cfg, carpeta) or Estado.nuevo(cfg, hoy, precios)
     operaciones = paso_diario(estado, cierres, precios, hoy, p, cfg)
     guardar(estado, operaciones, precios, hoy, carpeta)
-    texto = resumen(estado, precios, carpeta, cfg)
+    texto = resumen(estado, precios, carpeta, cfg, cierres, p)
     (carpeta / "RESUMEN.md").write_text(texto, encoding="utf-8")
     return texto

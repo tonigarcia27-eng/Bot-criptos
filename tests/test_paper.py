@@ -63,3 +63,16 @@ def test_cambiar_capital_reinicia_la_simulacion(tmp_path):
     assert not (tmp_path / "estado.json").exists() and not (tmp_path / "diario.csv").exists()
     archivado = tmp_path / "anteriores" / f"{estado.inicio}_{estado.capital_inicial:g}eur_{estado.exchange}"
     assert (archivado / "estado.json").exists() and (archivado / "diario.csv").exists()
+
+
+def test_resumen_muestra_lo_cerca_que_esta_de_comprar(tmp_path):
+    from bot.paper import senales
+    c = cierres()
+    estado, ops, precios, fechas = simular(c, 200, 30)
+    hasta = c.loc[:fechas[-1]]
+    s = senales(hasta, P)
+    media = hasta.rolling(P.media).mean().iloc[-1]
+    subida = hasta.iloc[-1] / hasta.shift(P.momentum).iloc[-1] - 1
+    assert (s["en_tendencia"] == ((hasta.iloc[-1] > media) & (subida > 0))).all()
+    texto = resumen(estado, precios, tmp_path, None, hasta, P)
+    assert "Cerca de comprar" in texto and "Próxima revisión semanal" in texto
