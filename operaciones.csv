@@ -1,0 +1,2 @@
+fecha,par,lado,precio,importe_eur,peso_objetivo,motivo,cantidad,real,resultado
+2026-12-01,BTC/EUR,venta,55458.05,0.05,0.0,rebalanceo,8.9e-07,True,"omitida: menos de 10 EUR, el mínimo de Bitstamp"
